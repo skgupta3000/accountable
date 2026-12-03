@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup B: Pipeline</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="data.js"></script>
+<style>
+  :root { --page:#F0F4F5; --ink:#073B4C; --muted:#5C7279; --sea:#06D6A0; --cer:#118AB2; --rasp:#EF476F; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--page); color:var(--ink); font:14px/1.45 "Instrument Sans", sans-serif; }
+  .mono { font-family:"JetBrains Mono", monospace; font-variant-numeric: tabular-nums; }
+  .top { background:#fff; height:64px; display:flex; align-items:center; padding:0 32px; gap:36px; box-shadow:0 1px 3px rgba(7,59,76,.06); }
+  .brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:17px; }
+  .logo { width:28px; height:28px; border-radius:8px; background:var(--ink); color:var(--sea); display:grid; place-items:center; font-weight:700; }
+  nav { display:flex; gap:4px; }
+  .nav-item { padding:8px 14px; border-radius:999px; color:var(--muted); text-decoration:none; font-weight:500; }
+  .nav-item.active { background:var(--ink); color:#fff; }
+  .top .right { margin-left:auto; display:flex; gap:10px; align-items:center; }
+  .search { display:flex; align-items:center; gap:8px; background:var(--page); border-radius:999px; padding:8px 14px; width:280px; color:var(--muted); }
+  .btn { display:inline-flex; align-items:center; gap:8px; background:var(--sea); color:var(--ink); border:0; border-radius:999px; padding:9px 16px; font:600 14px "Instrument Sans"; }
+  main { padding:24px 32px 40px; }
+  .head { display:flex; align-items:flex-end; justify-content:space-between; margin-bottom:16px; }
+  h1 { margin:0; font-size:24px; font-weight:600; }
+  .figs { display:flex; gap:28px; }
+  .fig .l { color:var(--muted); font-size:12px; }
+  .fig .v { font-family:"JetBrains Mono"; font-size:19px; font-weight:600; }
+  .strip { background:#fff; border-radius:14px; padding:14px 16px; margin-bottom:18px; box-shadow:0 1px 2px rgba(7,59,76,.04); }
+  .strip .bar { display:flex; gap:3px; height:12px; }
+  .strip .bar div { border-radius:4px; }
+  .strip .labels { display:flex; gap:3px; margin-top:8px; font-size:12px; }
+  .strip .labels div { white-space:nowrap; overflow:hidden; color:var(--muted); }
+  .strip .labels b { color:var(--ink); font-family:"JetBrains Mono"; font-weight:600; }
+  .board { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)) repeat(2, minmax(0, .82fr)); gap:12px; align-items:start; }
+  .col { background:#fff; border-radius:16px; padding:10px; box-shadow:0 1px 2px rgba(7,59,76,.04), 0 6px 18px rgba(7,59,76,.04); }
+  .col-h { border-radius:10px; padding:10px 12px; margin-bottom:10px; }
+  .col-h .t { display:flex; justify-content:space-between; font-weight:600; }
+  .col-h .t span { font-family:"JetBrains Mono"; font-size:12.5px; opacity:.85; }
+  .col-h .m { font-family:"JetBrains Mono"; font-size:12px; margin-top:4px; display:flex; justify-content:space-between; opacity:.9; }
+  .col-note { font-size:11.5px; color:var(--muted); margin:-4px 2px 8px; }
+  .card { background:#F5F8F9; border-radius:10px; padding:10px 11px; margin-bottom:7px; }
+  .card .n { font-weight:600; font-size:13.5px; line-height:1.3; }
+  .card .o { color:var(--muted); font-size:12px; margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .card .f { display:flex; align-items:center; justify-content:space-between; margin-top:8px; gap:6px; }
+  .card .val { font-family:"JetBrains Mono"; font-weight:600; font-size:13px; white-space:nowrap; }
+  .card .d { font-family:"JetBrains Mono"; font-size:11.5px; color:var(--muted); white-space:nowrap; }
+  .prob { display:flex; align-items:center; gap:7px; margin-top:8px; }
+  .prob .track { flex:1; height:5px; border-radius:3px; background:#E1E9EB; }
+  .prob .fill { height:100%; border-radius:3px; }
+  .prob span { font-family:"JetBrains Mono"; font-size:11px; color:var(--muted); }
+  .card.late { background:#FDEBEF; }
+  .card.late .d { color:#C42550; font-weight:600; }
+  .late-tag { display:inline-flex; align-items:center; gap:4px; color:#C42550; font-size:11.5px; font-weight:600; margin-top:6px; }
+  .add { display:flex; align-items:center; gap:6px; color:var(--muted); font-size:13px; font-weight:500; padding:2px 4px 8px; }
+  .more { color:var(--muted); font-size:12.5px; padding:2px 4px 6px; }
+  .card.dragging { background:#fff; transform:rotate(-2deg); box-shadow:0 14px 30px rgba(7,59,76,.22); position:relative; z-index:2; }
+  .drop { height:64px; border-radius:10px; background:rgba(17,138,178,.12); outline:2px dashed var(--cer); outline-offset:-2px; margin-bottom:7px; }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="brand"><div class="logo">A</div>Accountable</div>
+  <nav id="nav"></nav>
+  <div class="right"><div class="search" id="search"></div><button class="btn" id="newdeal"></button></div>
+</div>
+<main>
+  <div class="head">
+    <h1>Pipeline</h1>
+    <div class="figs" id="figs"></div>
+  </div>
+  <div class="strip"><div class="bar" id="stripbar"></div><div class="labels" id="striplabels"></div></div>
+  <div class="board" id="board"></div>
+</main>
+<script>
+  document.getElementById("nav").innerHTML = navItems("pipeline", false);
+  document.getElementById("search").innerHTML = icon("search", 16) + "Search deals";
+  document.getElementById("newdeal").innerHTML = icon("plus", 16, 2.2) + "New deal";
+  document.getElementById("figs").innerHTML = [
+    ["Open deals", OPEN_COUNT], ["Open value", money(OPEN_TOTAL)], ["Expected revenue", money(OPEN_EXPECTED)], ["Late", `<span style="color:#EF476F">${KPIS.lateDeals}</span>`],
+  ].map(([l, v]) => `<div class="fig"><div class="l">${l}</div><div class="v">${v}</div></div>`).join("");
+
+  document.getElementById("stripbar").innerHTML = OPEN.map(s => `<div style="flex:${s.value};background:${s.color}"></div>`).join("");
+  document.getElementById("striplabels").innerHTML = OPEN.map(s => `<div style="flex:${s.value}">${s.name} <b>${money(s.value, true)}</b> · ${Math.round(s.value / OPEN_TOTAL * 100)}%</div>`).join("");
+
+  function card(d, s, cls = "") {
+    const late = !s.closed && isLate(d.close);
+    return `<div class="card ${late ? "late" : ""} ${cls}">
+      <div class="n">${d.name}</div>
+      <div class="o">${d.org} · ${d.who}</div>
+      <div class="f"><span class="val">${money(d.value)}</span><span class="d">${cardDate(d.close)}</span></div>
+      ${s.closed ? "" : `<div class="prob"><div class="track"><div class="fill" style="width:${s.prob}%;background:${s.color}"></div></div><span>${s.prob}%</span></div>`}
+      ${late ? `<div class="late-tag">${icon("alert", 13, 2.2)}Late: past close date</div>` : ""}
+    </div>`;
+  }
+  document.getElementById("board").innerHTML = STAGES.map(s => {
+    let cards = DEALS[s.id].map(d => card(d, s));
+    if (s.id === "qualified") cards[2] = card(DEALS.qualified[2], s, "dragging");
+    if (s.id === "proposal") cards.splice(0, 0, '<div class="drop"></div>');
+    const more = s.count - DEALS[s.id].length;
+    return `<section class="col">
+      <div class="col-h" style="background:${s.color};color:${s.ink}">
+        <div class="t">${s.name}<span>${s.count}</span></div>
+        <div class="m"><span>${money(s.value)}</span>${s.closed ? "" : `<span>${money(s.expected, true)} exp.</span>`}</div>
+      </div>
+      ${s.closed ? '<div class="col-note">Closed in the last 30 days</div>' : ""}
+      <div class="add">${icon("plus", 14, 2)}Add deal</div>
+      ${cards.join("")}
+      ${more > 0 ? `<div class="more">and ${more} more</div>` : ""}
+    </section>`;
+  }).join("");
+</script>
+</body>
+</html>

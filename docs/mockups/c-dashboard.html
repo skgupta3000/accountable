@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup C: Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="data.js"></script>
+<style>
+  :root { --page:#F0F4F5; --ink:#073B4C; --muted:#5C7279; --mist:#CDD8DB; --sea:#06D6A0; --sea-t:#037A5C; --mari:#FFC145; --mari-t:#8F5E00; --coral:#F78C6B; --coral-t:#B4492A; --cer:#118AB2; --rasp:#EF476F; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--page); color:var(--ink); font:14px/1.45 "Instrument Sans", sans-serif; }
+  .mono { font-family:"JetBrains Mono", monospace; font-variant-numeric: tabular-nums; }
+  .app { display:grid; grid-template-columns:84px 1fr; min-height:100vh; }
+  aside { background:var(--ink); padding:20px 12px; display:flex; flex-direction:column; align-items:center; gap:6px; }
+  .logo { width:40px; height:40px; border-radius:12px; background:var(--sea); color:var(--ink); display:grid; place-items:center; font-weight:700; font-size:18px; margin-bottom:20px; }
+  .nav-item { width:60px; display:flex; flex-direction:column; align-items:center; gap:4px; padding:10px 0 8px; border-radius:12px; color:var(--mist); text-decoration:none; font-size:10px; font-weight:500; opacity:.8; }
+  .nav-item.active { background:rgba(6,214,160,.14); color:var(--sea); opacity:1; }
+  main { padding:32px 40px 48px; }
+  .hello { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:26px; }
+  .hello h1 { margin:0; font-family:"Instrument Serif", serif; font-weight:400; font-size:44px; line-height:1.05; }
+  .hello p { margin:8px 0 0; font-size:17px; color:var(--muted); max-width:760px; }
+  .hello p b { color:var(--ink); font-family:"JetBrains Mono"; font-weight:600; font-size:15.5px; }
+  .hello p b.rasp { color:#C42550; }
+  .btn { display:inline-flex; align-items:center; gap:8px; background:var(--sea); color:var(--ink); border:0; border-radius:12px; padding:11px 18px; font:600 14px "Instrument Sans"; white-space:nowrap; }
+  .panel { background:#fff; border-radius:18px; padding:22px 24px; box-shadow:0 1px 2px rgba(7,59,76,.04), 0 8px 24px rgba(7,59,76,.05); }
+  .kpis { display:grid; grid-template-columns:repeat(5, 1fr); padding:22px 8px; margin-bottom:22px; }
+  .kpi { padding:0 20px; }
+  .kpi + .kpi { box-shadow:-1px 0 0 #EEF2F3; }
+  .kpi .l { color:var(--muted); font-size:12.5px; font-weight:500; }
+  .kpi .v { font-family:"JetBrains Mono"; font-size:30px; font-weight:600; letter-spacing:-0.03em; margin:4px 0 2px; }
+  .kpi .s { font-size:12px; color:var(--muted); }
+  .row { display:grid; gap:22px; margin-bottom:22px; }
+  .r1 { grid-template-columns:7fr 5fr; }
+  .r3 { grid-template-columns:1fr 1fr; }
+  h2 { margin:0; font-size:16px; font-weight:600; }
+  .ph { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:14px; }
+  .meta { color:var(--muted); font-size:12.5px; }
+  .funnel-stats { display:grid; grid-template-columns:repeat(5, 1fr); margin-top:14px; }
+  .fs { padding:0 6px; }
+  .fs .k { font-size:12px; color:var(--muted); }
+  .fs .n { font-family:"JetBrains Mono"; font-size:14px; font-weight:600; }
+  .fu-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .fu { border-radius:12px; padding:13px 14px; background:#F5F8F9; }
+  .fu.over { background:#FDEBEF; }
+  .fu .d { font-size:12px; font-weight:600; color:var(--cer); display:flex; align-items:center; gap:5px; }
+  .fu.over .d { color:#C42550; }
+  .fu .w { font-weight:600; margin:5px 0 2px; }
+  .fu .s { font-size:12.5px; color:var(--muted); }
+  .fu .s a { color:var(--cer); text-decoration:none; }
+  .fu .done { margin-top:10px; display:inline-flex; gap:6px; align-items:center; font-size:12.5px; font-weight:600; color:var(--ink); background:#fff; border-radius:8px; padding:4px 9px; }
+  .act { display:grid; grid-template-columns:34px 1fr auto; gap:12px; padding:10px 0; align-items:start; }
+  .act + .act { box-shadow:0 -1px 0 #EEF2F3; }
+  .act .ic { width:34px; height:34px; border-radius:50%; display:grid; place-items:center; }
+  .act .s { color:var(--muted); font-size:12.5px; }
+  .act .s a { color:var(--cer); text-decoration:none; }
+  .act .t { color:var(--muted); font-size:12px; white-space:nowrap; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside><div class="logo">A</div><nav id="nav" style="display:flex;flex-direction:column;gap:6px"></nav></aside>
+  <main>
+    <div class="hello">
+      <div>
+        <h1>Good morning.</h1>
+        <p id="summary"></p>
+      </div>
+      <button class="btn" id="newdeal"></button>
+    </div>
+
+    <section class="panel kpis" id="kpis"></section>
+
+    <section class="row r1">
+      <div class="panel">
+        <div class="ph"><h2>Revenue won</h2><span class="meta">Last 12 months · *December to date</span></div>
+        <div id="line"></div>
+      </div>
+      <div class="panel">
+        <div class="ph"><h2>Deals won</h2><span class="meta">Per month</span></div>
+        <div id="bars"></div>
+      </div>
+    </section>
+
+    <section class="panel" style="margin-bottom:22px">
+      <div class="ph"><h2>Sales funnel</h2><span class="meta">Value of deals created in the last 12 months that reached each stage, and what is open there now</span></div>
+      <div id="funnel"></div>
+      <div class="funnel-stats" id="fstats"></div>
+    </section>
+
+    <section class="row r3">
+      <div class="panel">
+        <div class="ph"><h2>Follow-ups</h2><span class="meta">Overdue first</span></div>
+        <div class="fu-grid" id="follow"></div>
+      </div>
+      <div class="panel">
+        <div class="ph"><h2>Recent activity</h2><a class="meta" href="#" style="color:var(--cer);text-decoration:none">View all</a></div>
+        <div id="recent"></div>
+      </div>
+    </section>
+  </main>
+</div>
+<script>
+  document.getElementById("nav").innerHTML = navItems("dashboard");
+  document.getElementById("newdeal").innerHTML = icon("plus", 16, 2.2) + "New deal";
+  document.getElementById("summary").innerHTML =
+    `It is Wednesday 2 December. You have <b>${money(OPEN_EXPECTED)}</b> of expected revenue across <b>${OPEN_COUNT}</b> open deals, <b class="rasp">${KPIS.lateDeals}</b> late deals and <b class="rasp">2</b> overdue follow-ups.`;
+
+  document.getElementById("kpis").innerHTML = [
+    ["Won this month", money(KPIS.wonThisMonth), `${money(KPIS.wonLastMonth)} in November`, "#037A5C"],
+    ["Open pipeline", money(OPEN_TOTAL), `${OPEN_COUNT} open deals`, ""],
+    ["Expected revenue", money(OPEN_EXPECTED), "Value × probability", ""],
+    ["Win rate", KPIS.winRate + "%", "Last 12 months", ""],
+    ["Late deals", KPIS.lateDeals, "Open past close date", "#C42550"],
+  ].map(([l, v, s, c]) => `<div class="kpi"><div class="l">${l}</div><div class="v" style="${c ? "color:" + c : ""}">${v}</div><div class="s">${s}</div></div>`).join("");
+
+  document.getElementById("line").innerHTML = lineChart({ w: 720, h: 280, values: REVENUE_WON, labels: CHART_MONTHS, color: "#118AB2", stroke: "#118AB2" });
+  document.getElementById("bars").innerHTML = barChart({ w: 500, h: 280, values: DEALS_WON, labels: CHART_MONTHS.map(m => m.slice(0, 1)), color: "#FFC145", lastColor: "#F78C6B" });
+
+  // Tapered funnel: one trapezoid per stage, height proportional to value reached.
+  (() => {
+    const w = 1240, h = 230, n = FUNNEL.length, seg = w / n, mid = h / 2, max = FUNNEL[0].value;
+    const colors = ["#06D6A0", "#FFC145", "#F78C6B", "#118AB2", "#073B4C"];
+    const inks = ["#073B4C", "#073B4C", "#073B4C", "#FFFFFF", "#FFFFFF"];
+    const half = v => Math.max(28, (h / 2 - 4) * v / max);
+    let s = `<svg viewBox="0 0 ${w} ${h}" width="100%">`;
+    FUNNEL.forEach((f, i) => {
+      const x0 = i * seg + (i ? 3 : 0), x1 = (i + 1) * seg - 3;
+      const a = half(f.value), b = half(FUNNEL[i + 1] ? FUNNEL[i + 1].value : f.value * 0.92);
+      s += `<path d="M${x0} ${mid - a} L${x1} ${mid - b} L${x1} ${mid + b} L${x0} ${mid + a} Z" fill="${colors[i]}"/>`;
+      const cx = (x0 + x1) / 2;
+      s += `<text x="${cx}" y="${mid - 6}" text-anchor="middle" font-family="Instrument Sans" font-size="14" font-weight="600" fill="${inks[i]}">${f.stage}</text>`;
+      s += `<text x="${cx}" y="${mid + 16}" text-anchor="middle" font-family="JetBrains Mono" font-size="16" font-weight="600" fill="${inks[i]}">${money(f.value, true)}</text>`;
+    });
+    document.getElementById("funnel").innerHTML = s + "</svg>";
+    document.getElementById("fstats").innerHTML = FUNNEL.map((f, i) => {
+      const st = STAGES[i];
+      const conv = i ? Math.round(f.value / FUNNEL[i - 1].value * 100) + "% of previous stage" : "Entered the funnel";
+      const now = st.closed ? `<span class="k" style="font-family:Instrument Sans;font-weight:500">Deals won</span> ${DEALS_WON.reduce((a, b) => a + b, 0)}` : `<span class="k" style="font-family:Instrument Sans;font-weight:500">Open now</span> ${st.count} · ${money(st.value, true)}`;
+      return `<div class="fs"><div class="k">${conv}</div><div class="n">${now}</div></div>`;
+    }).join("");
+  })();
+
+  document.getElementById("follow").innerHTML = FOLLOW_UPS.slice(0, 4).map(f => {
+    const over = isLate(f.due);
+    return `<div class="fu ${over ? "over" : ""}"><div class="d">${icon(over ? "alert" : "calendar", 13, 2.2)}${over ? "Overdue since " : "Due "}${shortDate(f.due)}</div><div class="w">${f.what}</div><div class="s">${f.who} · <a href="#">${f.rec}</a></div><span class="done">${icon("check", 13, 2.4)}Mark done</span></div>`;
+  }).join("");
+
+  const tint = { call: ["#DDF8EF", "#037A5C"], email: ["#E1F1F7", "#118AB2"], note: ["#FFF3D6", "#8F5E00"], stage: ["#E6ECEE", "#073B4C"] };
+  document.getElementById("recent").innerHTML = RECENT.map(r => `<div class="act"><div class="ic" style="background:${tint[r.type][0]};color:${tint[r.type][1]}">${icon(r.type, 15)}</div><div><div>${r.text}</div><div class="s"><a href="#">${r.rec}</a></div></div><div class="t">${r.when}</div></div>`).join("");
+</script>
+</body>
+</html>

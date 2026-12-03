@@ -157,14 +157,16 @@ List rows include what the table needs to show, e.g. a contact row includes its 
 
 ## 4. Frontend design
 
+**Design reference:** mockup D in `docs/mockups/` (`d-dashboard.html`, `d-pipeline.html` and their screenshots), chosen on 2026-12-02. Other screens follow the same shell and style. Mockups A to C are kept for reference only.
+
 ### Structure
 - React + TypeScript + Vite in `frontend/`. Vite proxies `/api` to the backend.
 - React Router for pages; TanStack Query for fetching and caching (each change invalidates the queries it affects, so figures update straight away).
 - TanStack Table for tables, dnd-kit for the board, Recharts for charts, React Hook Form + Zod for forms, Radix UI primitives for dialogs, menus and selects, date-fns for dates, lucide-react for icons.
 
 ### Layout
-- Left sidebar (white panel on the `#F0F4F5` page): "Accountable" wordmark, then Dashboard, Organizations, Contacts, Deals, Pipeline. Active item has a Sea Green tinted background and Midnight text.
-- Main area: page title, a primary action on the right ("New deal"), then content in white rounded panels with no outline and a soft shadow.
+- Left sidebar, 232px wide (white panel on the `#F0F4F5` page): Sea Green "A" logo and "Accountable" wordmark, then icon + label for Dashboard, Organizations, Contacts, Deals, Pipeline. Active item has a Sea Green tinted background and Midnight text.
+- Main area: page title in Instrument Sans (28px, semibold), a primary action on the right ("New deal"), then content in white rounded panels with no outline and a soft shadow.
 - Designed for widths from 1280px up; usable down to 1024px.
 
 ### Brand application
@@ -172,17 +174,16 @@ List rows include what the table needs to show, e.g. a contact row includes its 
 - **Colors**: Midnight `#073B4C` for text. Primary buttons Sea Green with Midnight text. Links and info badges Cerulean. Late and overdue in Raspberry (white text on badges). Sea Green, Marigold and Coral are too bright for small text on white, so text uses darker shades (around `#037A5C`, `#8F5E00`, `#B4492A`), checked to meet 4.5:1 contrast.
 - **Stage colors**: see Concern 1. Used for stage badges, board column headers, chart series and the funnel.
 - **Contact status badges**: Lead = Marigold, Qualified = Cerulean, Customer = Sea Green.
-- **Panels**: rounded (12px), no borders, no single-edge accent borders, no rule across the top of the page. Gradients used sparingly, if at all (perhaps a soft fill under the line chart).
+- **Panels**: rounded (14px), no borders, no single-edge accent borders, no rule across the top of the page. Gradients used sparingly, if at all (perhaps a soft fill under the line chart).
 - **Tone**: short plain labels ("New deal", "Log activity", "Delete"), no exclamation marks, no jargon. Money always shown as US dollars: `$12,500`, compact `$1.2M` in charts and totals. Empty states say what to do next ("No deals yet. Add one to get started.").
 
 ### Dashboard
-- Top row: four KPI tiles — revenue won this month (with change vs. last month), open pipeline, expected revenue, late deals (Raspberry if more than zero).
-- **Line chart**: revenue won per month, last 12 months, ending with the current month.
-- **Bar chart**: deals won per month, same months.
-- **Pipeline visual**: a horizontal funnel, one bar per open stage in its stage color, showing value reached and expected revenue.
-- **Open pipeline by stage**: a stacked bar showing where the open value sits now.
-- **Follow-ups**: list with overdue first (Raspberry date), then upcoming; each with a checkbox to mark it done and a link to its contact or deal.
-- **Recent activity**: a feed with icon by type, description, linked record and relative time.
+As in `d-dashboard.png`, top to bottom:
+- **Header**: "Dashboard", a short Instrument Serif greeting ("Good morning.") with today's date, and "New deal".
+- **KPI tiles** (four across): revenue won this month (with last month's figure), open pipeline (with deal count), expected revenue, late deals (with a Raspberry "Needs attention" badge if more than zero).
+- **Row 2**: **line chart** of revenue won per month, last 12 months ending with the current month, marked "to date" for the current month (two-thirds width); **sales funnel** as horizontal bars, one per stage from New to Won in stage colors, with value and deal count, and a line saying what share of the value was won (one-third width).
+- **Row 3**: **bar chart** of deals won per month (Marigold, current month in Coral); **open pipeline** panel with a stacked bar of open value by stage and a table of deals, value and expected revenue per stage.
+- **Row 4**: **follow-ups**, overdue first with "Overdue" and the date in Raspberry, then upcoming; each with a checkbox to mark it done and a link to its contact or deal. **Recent activity**, with a tinted icon by type, description, linked record and time.
 - Charts use the dataviz guidance with brand colors swapped in.
 
 ### Tables (Organizations, Contacts, Deals)
@@ -208,11 +209,13 @@ List rows include what the table needs to show, e.g. a contact row includes its 
 A dialog that names the record and lists what will happen to linked records, using `delete-impact`. For an organization that can't be deleted, the dialog says why and lists its contacts and deals as links, with no Delete button.
 
 ### Pipeline
-- Six columns, New → Lost, each headed with stage name in its color, deal count, total value and expected revenue. Won and Lost columns note "Closed in the last 30 days".
-- Board header shows total open value and expected revenue.
-- Cards: deal name, organization, value, close date, contact initials; late deals get a Raspberry "Late" badge and date.
+As in `d-pipeline.png`:
+- **Header**: "Pipeline", then small tiles for open value, expected revenue and late deals (count in Raspberry), a search box and "New deal".
+- **Columns**: six, New → Lost, sitting straight on the page with no column background. Won and Lost are a little narrower. Each column head shows a dot in the stage color, the stage name, the deal count, the total value (large, JetBrains Mono) and, for open stages, the expected revenue and a thin bar in the stage color showing its value against the largest open stage. Won and Lost say "Closed in the last 30 days" instead.
+- **Cards**: white, rounded, soft shadow. Value first (large, JetBrains Mono), then deal name, organization, and a footer with the main contact's initials (pale blue circle, Cerulean letters) and "Close 18 Dec". Late deals swap the date for a Raspberry "Late · 30 Nov" badge. Won and Lost cards are compact: value, name, organization, "Closed 1 Dec".
+- **Dragging**: the dragged card tilts slightly with a deeper shadow; the drop spot shows as a dashed outline.
 - Drag between columns or within a column (dnd-kit sortable). The card stays where it's dropped. The move is applied to the cache straight away (totals update at once) and sent to `POST /deals/{id}/move`; if the server refuses, the card goes back and a message explains why.
-- "+" at the top of each column opens the new deal form with that stage set.
+- An "Add deal" button at the top of each column opens the new deal form with that stage set.
 - Clicking a card opens the deal page.
 - Keyboard dragging supported by dnd-kit for accessibility.
 
