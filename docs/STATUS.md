@@ -48,6 +48,8 @@ The MVP is built. All nine phases of `docs/plan.md` are done and `npm test` pass
     - Moving a card left or right with the keyboard didn't change column; Left and Right now jump to the next column.
   - Success criteria (`docs/intent.md`): 1 `start.spec.ts`; 2 `organizations`/`contacts`/`deals`/`persistence.spec.ts`; 3 `contacts.spec.ts` and the record-page tests; 4 `pipeline.spec.ts`; 5 `performance.spec.ts` and `test_performance.py`; 6 `activities.spec.ts`, `dashboard.spec.ts`; 7 `dashboard.spec.ts`; 8 and 9 the manual pass above. All met.
 
+- **Test runner** (done): `npm test` now runs all three suites even when one fails, prints a summary per suite and exits with 1 if any failed. Checked by adding a failing test to each suite (all three reported, exit 1) and by confirming every test file is collected (18 pytest, 12 Vitest, 11 Playwright). `AGENTS.md` has a Testing section saying to run it before calling work done.
+
 ## Left over
 
 - Nothing from the plan. Possible next steps, none started: sign-in and several users (the open question in `docs/intent.md`), and splitting the frontend bundle (Vite warns it is over 500 kB; it loads locally, so it doesn't matter yet).
