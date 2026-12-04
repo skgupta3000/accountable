@@ -1,6 +1,6 @@
 # Status
 
-Building hasn't started yet. The spec is written and agreed.
+The MVP is built. All nine phases of `docs/plan.md` are done and `npm test` passes.
 
 ## Done
 
@@ -15,10 +15,61 @@ Building hasn't started yet. The spec is written and agreed.
 - Traceability: every requirement in `docs/spec.md` has an ID (100 requirements, 12 concerns). `docs/plan.md` maps each ID to a phase and a test, and section 5 has the full table.
 - Code structure agreed: grouped by business area (`crm/` in the backend, `features/` in the frontend), with portable queries ready for Postgres and one CRM router for sign-in later (`R-CMD-01`, `R-DATA-09`, `R-API-18`).
 
-## Next
+### Build progress
 
-Phase 1 of `docs/plan.md`: scaffolding (npm workspace and scripts, uv project, empty Vite app, placeholder tests).
+- **Phase 1, scaffolding** (done): npm workspace with `dev`, `test` and `seed` scripts, uv project (Python 3.12), Vite + React app with `/api` proxied to the backend, and one placeholder test in each suite. Checked on Windows: `npm run dev` serves the page through the proxy and stopping it leaves no processes behind.
+
+- **Phase 2, data and sample data** (done): the four tables with constraints and indexes (`crm/tables.py`), `today()` / `now()` in `config.py` with a local time zone, the seed (40 organizations, 200 contacts, 120 deals, about 410 activities, with consistent stage history and dates relative to today), seeding on first start, `npm run seed`, and a full-size generator (5,000 contacts, 2,000 deals) used only by tests.
+- **Phase 3, API and business rules** (done): CRUD, list, search, sort and paging for the four record types, delete-impact and the three delete rules, the stage-change function, fractional positions with renumbering, the pipeline and dashboard endpoints. 200 backend tests pass. On full-size data the slowest endpoint is the pipeline at about 40 ms, well under the 300 ms limit.
+  - Notes: an organization delete that's refused returns 409 with `detail` plus `contacts` and `deals` lists. `move` takes `before_id` (the card that will sit above) and `after_id` (the card below). `GET /api/contacts/options` also takes `prefer_organization_id` (that organization's contacts first, for the activity form, C11) and `q`. `POST /api/test/reset` exists only when `ACCOUNTABLE_TEST_MODE=1`, for the end-to-end tests.
+
+- **Phase 4, frontend foundations** (done): brand tokens and bundled fonts, the mockup D shell (sidebar, page header, panels), shared components (buttons, badges, dialogs, row menu, data table, search box, delete confirmation, toasts), the API client, money and date helpers, query keys with what each change refreshes, and query hooks for every area.
+  - **Pipeline speed test (Concern 9):** a throwaway dnd-kit board with the full-size data (1,272 cards) in Chrome. With every card rendered, dragging ran at 60 fps but froze for 230–370 ms when a drag started or crossed columns. With 50 cards per column the worst frame was 35–50 ms. **Decision:** each column shows 50 cards, with "Show more" for the next 50 (mockup D's "N more" line). No virtualising. Totals still count every deal. The spec's Concern 9 has a note saying so.
+
+- **Phase 5, tables, record pages, forms and deletes** (done): Organizations, Contacts (status tabs) and Deals (stage and Late tabs, Late badge) tables on the shared DataTable, with search, sort, paging and view kept in the URL; record pages with linked records; organization, contact and deal forms in dialogs (deal form narrows contacts and fills probability by stage; contact form warns which deals lose their main contact); delete confirmation with the impact text, and the blocked organization delete.
+  - Pickers are native `<select>` elements rather than Radix Select: simpler, accessible and easy to test. Radix is used for dialogs and row menus.
+  - End-to-end tests run their own Vite with `--bypass-lock`, so `npm test` works while `npm run dev` is open.
+- **Phase 6, activities and timelines** (done): log a note, call or email from a contact or deal page, with an optional follow-up date; edit and delete; timelines newest first, stage changes as a compact read-only line in the two stage colors; follow-ups ticked done from the timeline. Logging from a deal lists that organization's contacts first (C11).
+
+- **Phase 7, pipeline board** (done): six columns as in mockup D with counts, value, expected revenue and share bar; cards with value, name, organization, initials and close date, a Late badge, compact Won/Lost cards; header figures and a search that narrows the board. Drag between and within columns with dnd-kit: figures change at once, the move is saved, and a refused move goes back with a message. "Add deal" in each column opens the form at that stage. Keyboard: Space picks a card up, arrows move it (Left/Right jump columns), Space drops, Enter opens; moves are announced for screen readers.
+  - First 50 cards per column, "show more" for the next 50 (C9).
+
+- **Phase 8, dashboard** (done): header with greeting and date, four KPI tiles, revenue-won line chart (12 months, current month marked "to date"), sales funnel, deals-won bar chart, open pipeline segmented bar and table, follow-ups (overdue first, tick to mark done) and recent activity. Charts use Recharts with the dataviz guidance: one series each so no legend, 2px line, 8px markers, 4px rounded bar ends, round axis ticks, a tooltip on hover and a hidden table for screen readers.
+  - The dataviz palette check flags the brand's stage colors (Marigold next to Coral, and the light hues on white). They're fixed by the brand and used across the app, so the charts lean on the allowed relief instead: every funnel bar is labelled with its stage and value, the segmented bar has 2px gaps and a table with the figures beside it.
+- Also added for Phase 5: `start.spec.ts`, `offline.spec.ts` (no outside requests; the three fonts load from the app) and `layout.spec.ts` (1280px and 1024px, no sideways page scroll). The layout test found the hidden "Actions" table label widening the page at 1024px; fixed.
+
+- **Phase 9, finish** (done):
+  - `performance.spec.ts` with the full-size data: searches 17–45 ms and sorts 74–146 ms from request to rows on screen, the pipeline loads in about 270 ms, and a drag across columns has no main-thread task over 50 ms. These checks run against a production build (Playwright builds the frontend and serves it on port 5181), because React's development mode is several times slower. With `npm run dev` the same drag has a short hitch of about 0.1 s each time a card crosses into a column; the production build has none.
+  - Full `npm test`: 202 backend tests, 64 frontend tests and 38 end-to-end tests pass.
+  - Manual pass in Chrome with the console watched, screen by screen (dashboard, pipeline including the dragging look, the three tables, record pages, every form and dialog, delete confirmations, empty states, not found, and 1024px wide). No console errors. Dashboard and pipeline match the mockup D screenshots. Fixed from the pass:
+    - A CSS class clash: the dashboard's segmented bar used `.stack`, which the record pages already use, and squashed them flat. Renamed, and `layout.spec.ts` now fails on any clipped content.
+    - The production build failed on `Timeline.tsx`, which had been saved in the wrong text encoding. Converted to UTF-8.
+    - Search boxes showed two focus rings; now one.
+    - Moving a card left or right with the keyboard didn't change column; Left and Right now jump to the next column.
+  - Success criteria (`docs/intent.md`): 1 `start.spec.ts`; 2 `organizations`/`contacts`/`deals`/`persistence.spec.ts`; 3 `contacts.spec.ts` and the record-page tests; 4 `pipeline.spec.ts`; 5 `performance.spec.ts` and `test_performance.py`; 6 `activities.spec.ts`, `dashboard.spec.ts`; 7 `dashboard.spec.ts`; 8 and 9 the manual pass above. All met.
+
+## Left over
+
+- Nothing from the plan. Possible next steps, none started: sign-in and several users (the open question in `docs/intent.md`), and splitting the frontend bundle (Vite warns it is over 500 kB; it loads locally, so it doesn't matter yet).
 
 ## How to run
 
-Not available yet. This section will cover the prerequisites (Node 24 or later, uv, Google Chrome for the end-to-end tests) and `npm run dev`.
+### Prerequisites
+
+- Node.js 24 or later (26 is the current LTS)
+- uv (Python package manager), which fetches Python 3.12 by itself
+- Google Chrome, only for the end-to-end tests
+
+### Commands
+
+From the repo root:
+
+```
+npm install        # once, and after pulling new dependencies
+npm run dev        # starts the backend (port 8000) and the frontend (port 5173)
+```
+
+Then open http://localhost:5173. The first start creates the database at `backend/data/accountable.db` and fills it with sample data.
+
+- `npm run seed` resets the database to the sample data.
+- `npm test` runs the backend tests (pytest), the frontend tests (Vitest) and the end-to-end tests (Playwright, in Chrome). The tests use their own database and ports (8100, 5180, 5181), so your data is never touched and they run even while `npm run dev` is open. A full run takes about 2 minutes.

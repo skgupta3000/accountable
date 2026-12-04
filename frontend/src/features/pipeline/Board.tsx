@@ -1,0 +1,218 @@
+import {
+  closestCorners,
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type Announcements,
+  type DragEndEvent,
+  type DragOverEvent,
+  type DragStartEvent,
+  type KeyboardCoordinateGetter,
+  type UniqueIdentifier,
+} from "@dnd-kit/core";
+import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Deal, Stage } from "../../lib/types";
+import { STAGES, stageInfo } from "../deals/stages";
+import type { Board as BoardData } from "./api";
+import { Column, PAGE } from "./Column";
+import { CardBody } from "./DealCard";
+import { useMoveDeal } from "./useMoveDeal";
+
+type Order = Record<Stage, number[]>;
+
+const STAGE_IDS = STAGES.map((s) => s.id);
+
+/**
+ * Keyboard moves: Left and Right jump to the next column (to the top of its cards), Up and Down
+ * move within the column.
+ */
+function keyboardCoordinates(stageOf: (id: UniqueIdentifier) => Stage | undefined): KeyboardCoordinateGetter {
+  return (event, args) => {
+    const step = event.code === "ArrowRight" ? 1 : event.code === "ArrowLeft" ? -1 : 0;
+    if (!step) return sortableKeyboardCoordinates(event, args);
+    event.preventDefault();
+    const active = args.context.active;
+    const from = active ? stageOf(active.id) : undefined;
+    const next = from ? STAGE_IDS[STAGE_IDS.indexOf(from) + step] : undefined;
+    const body = next ? document.querySelector(`[data-stage="${next}"] .col-body`) : null;
+    if (!body) return undefined;
+    const rect = body.getBoundingClientRect();
+    return { x: rect.left, y: rect.top + 2 };
+  };
+}
+
+const orderOf = (board: BoardData): Order =>
+  Object.fromEntries(board.columns.map((c) => [c.stage, c.deals.map((d) => d.id)])) as Order;
+
+type Props = { board: BoardData; filter: string; onAdd: (stage: Stage) => void; onOpen: (deal: Deal) => void };
+
+/** The six columns with drag and drop between and within them (R-PIPE-05, R-PIPE-08). */
+export function Board({ board, filter, onAdd, onOpen }: Props) {
+  const move = useMoveDeal();
+  const [order, setOrder] = useState<Order>(() => orderOf(board));
+  const [active, setActive] = useState<Deal | null>(null);
+  const [limits, setLimits] = useState<Record<string, number>>({});
+  const startOrder = useRef<Order | null>(null);
+
+  // Follow the server's board, except in the middle of a drag.
+  useEffect(() => {
+    if (!active) setOrder(orderOf(board));
+  }, [board, active]);
+
+  const byId = useMemo(() => new Map(board.columns.flatMap((c) => c.deals).map((d) => [d.id, d])), [board]);
+  const term = filter.trim().toLowerCase();
+  const matches = (d: Deal) =>
+    !term || [d.name, d.organization_name, d.contact_name ?? ""].some((text) => text.toLowerCase().includes(term));
+
+  const orderRef = useRef(order);
+  orderRef.current = order;
+  const coordinates = useMemo(
+    () =>
+      keyboardCoordinates((id) =>
+        (Object.keys(orderRef.current) as Stage[]).find((stage) => orderRef.current[stage].includes(Number(id))),
+      ),
+    [],
+  );
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: coordinates,
+      keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space", "Enter"] },
+    }),
+  );
+
+  const containerOf = (id: UniqueIdentifier): Stage | undefined => {
+    if (typeof id === "string" && id.startsWith("column:")) return id.slice(7) as Stage;
+    return (Object.keys(order) as Stage[]).find((s) => order[s].includes(Number(id)));
+  };
+
+  const onDragStart = ({ active: a }: DragStartEvent) => {
+    startOrder.current = order;
+    setActive(byId.get(Number(a.id)) ?? null);
+  };
+
+  // Moving over another column puts the card there straight away, so it can be placed anywhere in it.
+  const onDragOver = ({ active: a, over }: DragOverEvent) => {
+    if (!over) return;
+    const from = containerOf(a.id);
+    const to = containerOf(over.id);
+    if (!from || !to || from === to) return;
+    setOrder((prev) => {
+      const id = Number(a.id);
+      const target = prev[to].filter((x) => x !== id);
+      const overIndex = target.indexOf(Number(over.id));
+      target.splice(overIndex < 0 ? target.length : overIndex, 0, id);
+      return { ...prev, [from]: prev[from].filter((x) => x !== id), [to]: target };
+    });
+  };
+
+  const onDragEnd = ({ active: a, over }: DragEndEvent) => {
+    const id = Number(a.id);
+    const deal = byId.get(id);
+    const original = startOrder.current;
+    setActive(null);
+    startOrder.current = null;
+    if (!over || !deal || !original) {
+      if (original) setOrder(original);
+      return;
+    }
+    const stage = containerOf(a.id)!;
+    let ids = order[stage];
+    const overIndex = ids.indexOf(Number(over.id));
+    const fromIndex = ids.indexOf(id);
+    if (overIndex >= 0 && overIndex !== fromIndex) ids = arrayMove(ids, fromIndex, overIndex);
+    setOrder({ ...order, [stage]: ids });
+    const index = ids.indexOf(id);
+    const unchanged = stage === deal.stage && original[stage].indexOf(id) === index;
+    if (!unchanged) move.mutate({ dealId: id, stage, ids, index });
+  };
+
+  const announcements: Announcements = {
+    onDragStart: ({ active: a }) => `Picked up ${byId.get(Number(a.id))?.name}. Use the arrow keys to move it, Space to drop it, Escape to cancel.`,
+    onDragOver: ({ active: a, over }) => {
+      const stage = over && containerOf(over.id);
+      return stage ? `${byId.get(Number(a.id))?.name} is over ${stageInfo(stage).label}.` : undefined;
+    },
+    onDragEnd: ({ active: a, over }) => {
+      const stage = over && containerOf(over.id);
+      return stage ? `Dropped ${byId.get(Number(a.id))?.name} in ${stageInfo(stage).label}.` : "Move cancelled.";
+    },
+    onDragCancel: ({ active: a }) => `Move of ${byId.get(Number(a.id))?.name} cancelled.`,
+  };
+
+  // One list per column, rebuilt only when that column's order changes, so a drag over one
+  // column doesn't re-render the others.
+  const activeId = active?.id;
+  const cache = useRef(new Map<Stage, { ids: number[]; key: string; deals: Deal[] }>());
+  const columnDeals = Object.fromEntries(
+    STAGES.map(({ id: stage }) => {
+      const ids = order[stage];
+      const key = term ? `${term}|${activeId ?? ""}` : "";
+      const hit = cache.current.get(stage);
+      if (hit && hit.ids === ids && hit.key === key && hit.deals.every((d) => byId.get(d.id) === d)) return [stage, hit.deals];
+      const deals = ids.map((id) => byId.get(id)!).filter((d) => d && (matches(d) || d.id === activeId));
+      cache.current.set(stage, { ids, key, deals });
+      return [stage, deals];
+    }),
+  ) as Record<Stage, Deal[]>;
+  const showMore = useCallback(
+    (stage: Stage) => setLimits((l) => ({ ...l, [stage]: (l[stage] ?? PAGE) + PAGE })),
+    [],
+  );
+
+  const largestOpen = Math.max(0, ...board.columns.filter((c) => stageInfo(c.stage).open).map((c) => c.value));
+
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCorners}
+      onDragStart={onDragStart}
+      onDragOver={onDragOver}
+      onDragEnd={onDragEnd}
+      onDragCancel={() => {
+        if (startOrder.current) setOrder(startOrder.current);
+        startOrder.current = null;
+        setActive(null);
+      }}
+      accessibility={{
+        announcements,
+        screenReaderInstructions: {
+          draggable: "To move a deal, press Space to pick it up, use the arrow keys, then press Space to drop it. Press Enter to open it.",
+        },
+      }}
+    >
+      <div className="board">
+        {STAGES.map((info) => {
+          const column = board.columns.find((c) => c.stage === info.id)!;
+          return (
+            <Column
+              key={info.id}
+              stage={info.id}
+              deals={columnDeals[info.id]}
+              count={column.count}
+              value={column.value}
+              expected={column.expected}
+              largestOpen={largestOpen}
+              limit={limits[info.id] ?? PAGE}
+              onShowMore={showMore}
+              onAdd={onAdd}
+              onOpen={onOpen}
+            />
+          );
+        })}
+      </div>
+      <DragOverlay dropAnimation={{ duration: 180, easing: "ease-out" }}>
+        {active ? (
+          <div className={`card lifted${stageInfo(active.stage).open ? "" : " closed"}`}>
+            <CardBody deal={active} />
+          </div>
+        ) : null}
+      </DragOverlay>
+    </DndContext>
+  );
+}

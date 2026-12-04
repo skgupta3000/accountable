@@ -1,0 +1,56 @@
+/* Accountable brand tokens (brand skill, spec section 4, mockup D). */
+:root {
+  /* Surfaces */
+  --page: #f0f4f5;
+  --panel: #ffffff;
+  --line: #eef2f3;
+  --line-strong: #dde5e7;
+  --field: #f6f8f9;
+
+  /* Ink */
+  --ink: #073b4c; /* Midnight */
+  --muted: #5c7279;
+  --faint: #8a9ea5;
+
+  /* Brand colors, and darker shades for text on white (4.5:1 or better) */
+  --sea: #06d6a0;
+  --sea-text: #037a5c;
+  --sea-tint: #ddf8ef;
+  --marigold: #ffc145;
+  --marigold-text: #8f5e00;
+  --marigold-tint: #fff3d6;
+  --coral: #f78c6b;
+  --coral-text: #b4492a;
+  --coral-tint: #fde6de;
+  --cerulean: #118ab2;
+  --cerulean-text: #0b6f8f;
+  --cerulean-tint: #e1f1f7;
+  --raspberry: #ef476f; /* late and overdue only */
+  --raspberry-text: #c42550;
+  --raspberry-tint: #fde4ea;
+  --slate: #8a9ea5; /* Lost */
+  --slate-text: #4f6168;
+  --slate-tint: #e8edef;
+
+  /* Stage colors (Concern 1) */
+  --stage-new: var(--sea);
+  --stage-qualified: var(--marigold);
+  --stage-proposal: var(--coral);
+  --stage-negotiation: var(--cerulean);
+  --stage-won: var(--ink);
+  --stage-lost: var(--slate);
+
+  /* Shape */
+  --radius: 14px;
+  --radius-sm: 10px;
+  --shadow: 0 1px 2px rgba(7, 59, 76, 0.04), 0 4px 16px rgba(7, 59, 76, 0.05);
+  --shadow-lift: 0 18px 36px rgba(7, 59, 76, 0.24);
+  --focus: 0 0 0 3px rgba(17, 138, 178, 0.35);
+
+  /* Type */
+  --sans: "Instrument Sans", system-ui, sans-serif;
+  --serif: "Instrument Serif", Georgia, serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --sidebar: 232px;
+}

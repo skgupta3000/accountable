@@ -36,6 +36,7 @@ These are gaps, conflicts or risks found while reading the intent. Each one has 
 
 9. `C9` **Pipeline speed at 2,000 deals.** Open deals plus 30 days of closed deals could mean several hundred cards per column. Drag-and-drop libraries and list virtualisation don't mix easily.
    *Decision:* compact cards, render all cards in a column, and measure with a full-size data set (see Concern 12). If it's slow, virtualise columns. This is the biggest performance risk and should be tested early.
+   *Update (2026-12-03, Phase 4 speed test):* rendering all ~1,270 cards froze the page for 230–370 ms when a drag started or crossed columns. Showing the first 50 cards per column, with "Show more" for the rest (as mockup D's "N more" line suggests), brought the worst frame down to about 35–50 ms. So columns show 50 cards at a time and aren't virtualised. Column totals still count every deal.
 
 10. `C10` **"Today", "this month" and "last 30 days" depend on the time zone.** *Decision:* keep time zones. "When it happened" and `created_at` / `updated_at` are stored as time-zone-aware timestamps (UTC) and shown in the user's local time. "Today", "this month" and "last 30 days" are worked out in the local time zone of the computer running the app. Close dates and follow-up dates are plain dates.
 
@@ -237,7 +238,7 @@ As in `d-pipeline.png`:
 - `R-PIPE-02` **Columns**: six, New → Lost, sitting straight on the page with no column background. Won and Lost are a little narrower. Each column head shows a dot in the stage color, the stage name, the deal count, the total value (large, JetBrains Mono) and, for open stages, the expected revenue and a thin bar in the stage color showing its value against the largest open stage. Won and Lost say "Closed in the last 30 days" instead.
 - `R-PIPE-03` **Cards**: white, rounded, soft shadow. Value first (large, JetBrains Mono), then deal name, organization, and a footer with the main contact's initials (pale blue circle, Cerulean letters) and "Close 18 Dec". Late deals swap the date for a Raspberry "Late · 30 Nov" badge. Won and Lost cards are compact: value, name, organization, "Closed 1 Dec".
 - `R-PIPE-04` **Dragging**: the dragged card tilts slightly with a deeper shadow; the drop spot shows as a dashed outline.
-- `R-PIPE-05` Drag between columns or within a column (dnd-kit sortable). The card stays where it's dropped. The move is applied to the cache straight away (totals update at once) and sent to `POST /deals/{id}/move`; if the server refuses, the card goes back and a message explains why.
+- `R-PIPE-05` Drag between columns or within a column (dnd-kit sortable). Each column shows its first 50 cards, with "Show more" for the next 50 (Concern 9). The card stays where it's dropped. The move is applied to the cache straight away (totals update at once) and sent to `POST /deals/{id}/move`; if the server refuses, the card goes back and a message explains why.
 - `R-PIPE-06` An "Add deal" button at the top of each column opens the new deal form with that stage set.
 - `R-PIPE-07` Clicking a card opens the deal page.
 - `R-PIPE-08` Keyboard dragging supported by dnd-kit for accessibility.

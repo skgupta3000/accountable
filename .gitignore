@@ -77,3 +77,6 @@ Thumbs.db
 logs/
 *.log
 tmp/
+
+# Accountable: local database folder (the app's data and test databases)
+backend/data/
