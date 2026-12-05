@@ -233,19 +233,32 @@ def position_between(conn: Connection, stage: str, deal_id: int, before_id: int 
             raise bad_request("The board has changed since it was loaded. Refresh the page and try again.")
         return row.position
 
+    others = and_(deals.c.stage == stage, deals.c.id != deal_id)
+
+    def next_below(position: float) -> float | None:
+        return conn.execute(select(func.min(deals.c.position)).where(others, deals.c.position > position)).scalar()
+
+    def next_above(position: float) -> float | None:
+        return conn.execute(select(func.max(deals.c.position)).where(others, deals.c.position < position)).scalar()
+
     for attempt in range(2):
         above, below = neighbour(before_id), neighbour(after_id)
         if above is not None and below is not None:
-            if below <= above:
-                raise bad_request("The board has changed since it was loaded. Refresh the page and try again.")
-            if below - above >= MIN_GAP or attempt:
+            if below - above >= MIN_GAP:
                 return (above + below) / 2
+            if attempt:
+                # After renumbering every position is distinct, so this order isn't the server's.
+                raise bad_request("The board has changed since it was loaded. Refresh the page and try again.")
+            # Too close together, or tied: spread the column out and try again.
             renumber(conn, stage, skip=deal_id)
             continue
+        # Only one neighbour: step away from it, but never onto another card's position.
         if above is not None:
-            return above + 1.0
+            other = next_below(above)
+            return above + 1.0 if other is None else (above + other) / 2
         if below is not None:
-            return below - 1.0
+            other = next_above(below)
+            return below - 1.0 if other is None else (other + below) / 2
         return top_position(conn, stage)
     raise AssertionError("unreachable")
 

@@ -83,3 +83,36 @@ def test_neighbours_in_the_wrong_order_are_refused(client, cards):
 
 def test_moving_a_deal_that_doesnt_exist(client):
     assert client.post("/api/deals/999/move", json={"stage": "new"}).status_code == 404
+
+
+def set_position(engine, deal, position):
+    with engine.begin() as conn:
+        conn.execute(deals.update().where(deals.c.id == deal["id"]).values(position=position))
+
+
+def positions(engine, stage):
+    with engine.connect() as conn:
+        return conn.execute(select(deals.c.position).where(deals.c.stage == stage)).scalars().all()
+
+
+def test_a_card_can_be_dropped_between_two_tied_cards(client, cards, engine):
+    # Two neighbours with the same position used to refuse every drop between them, for good.
+    with engine.connect() as conn:
+        b_position = conn.execute(select(deals.c.position).where(deals.c.id == cards["B"]["id"])).scalar_one()
+    set_position(engine, cards["C"], b_position)
+    shown = column(client, "proposal")  # tied cards are shown in id order: C (older) above B
+    assert shown == ["A", "C", "B", "D", "E"]
+    move(client, cards["E"], "proposal", before=cards["C"], after=cards["B"])
+    assert column(client, "proposal") == ["A", "C", "E", "B", "D"]
+    assert len(set(positions(engine, "proposal"))) == 5
+
+
+def test_one_neighbour_never_creates_a_tie(client, cards, engine):
+    # A stale board says B is last, but C sits exactly one step below it.
+    with engine.connect() as conn:
+        b_position = conn.execute(select(deals.c.position).where(deals.c.id == cards["B"]["id"])).scalar_one()
+    set_position(engine, cards["C"], b_position + 1.0)
+    move(client, cards["X"], "proposal", before=cards["B"])
+    assert len(set(positions(engine, "proposal"))) == 6
+    move(client, cards["A"], "proposal", after=cards["C"])
+    assert len(set(positions(engine, "proposal"))) == 6

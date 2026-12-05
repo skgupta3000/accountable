@@ -56,6 +56,10 @@ export function Board({ board, filter, onAdd, onOpen }: Props) {
   const [order, setOrder] = useState<Order>(() => orderOf(board));
   const [active, setActive] = useState<Deal | null>(null);
   const [limits, setLimits] = useState<Record<string, number>>({});
+  // The column the dragged card is over, if it needs one more card on show so the card doesn't
+  // push another out of view. Kept only if the card is dropped there.
+  const [dragExtra, setDragExtra] = useState<Stage | null>(null);
+  const limitOf = (stage: Stage) => (limits[stage] ?? FIRST) + (dragExtra === stage ? 1 : 0);
   const startOrder = useRef<Order | null>(null);
 
   // Follow the server's board, except in the middle of a drag.
@@ -114,7 +118,8 @@ export function Board({ board, filter, onAdd, onOpen }: Props) {
     const afterId = overVisible >= 0 ? (below ? overCard : null) : (visible.at(-1)?.id ?? null);
     const beforeId = overVisible >= 0 && !below ? overCard : null;
     // The column shows one more card while this one is in it, so no card is pushed out of view.
-    if (visible.length === limit) setLimits((l) => ({ ...l, [to]: (l[to] ?? FIRST) + 1 }));
+    // Only one column at a time, so dragging back and forth doesn't keep adding cards.
+    setDragExtra(visible.length === limit ? to : null);
     setOrder((prev) => {
       const target = prev[to].filter((x) => x !== id);
       const index = beforeId !== null ? target.indexOf(beforeId) : afterId !== null ? target.indexOf(afterId) + 1 : 0;
@@ -127,13 +132,17 @@ export function Board({ board, filter, onAdd, onOpen }: Props) {
     const id = Number(a.id);
     const deal = byId.get(id);
     const original = startOrder.current;
+    const extra = dragExtra;
     setActive(null);
+    setDragExtra(null);
     startOrder.current = null;
     if (!over || !deal || !original) {
       if (original) setOrder(original);
       return;
     }
     const stage = containerOf(a.id)!;
+    // Dropped in another column that needed room: keep the extra card on show.
+    if (extra === stage && stage !== deal.stage) setLimits((l) => ({ ...l, [stage]: (l[stage] ?? FIRST) + 1 }));
     let ids = order[stage];
     const overIndex = ids.indexOf(Number(over.id));
     const fromIndex = ids.indexOf(id);
@@ -190,6 +199,7 @@ export function Board({ board, filter, onAdd, onOpen }: Props) {
         if (startOrder.current) setOrder(startOrder.current);
         startOrder.current = null;
         setActive(null);
+        setDragExtra(null);
       }}
       accessibility={{
         announcements,
@@ -211,7 +221,7 @@ export function Board({ board, filter, onAdd, onOpen }: Props) {
               value={column.value}
               expected={column.expected}
               largestOpen={largestOpen}
-              limit={limits[info.id] ?? FIRST}
+              limit={limitOf(info.id)}
               onShowMore={showMore}
               onShowFewer={showFewer}
               onAdd={onAdd}

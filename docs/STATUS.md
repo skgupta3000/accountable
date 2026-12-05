@@ -52,6 +52,12 @@ The MVP is built. All nine phases of `docs/plan.md` are done and `npm test` pass
 
 - **Mockup comparison** (done): the dashboard and pipeline screenshotted with Playwright next to the mockup D images. Fixed: the dashboard's follow-ups and recent activity now show the first 6 (as in the mockup), with a button for the rest; the sidebar's white runs the full page height; the funnel subtitle reads "Deals created in the last 12 months", as in the mockup and R-API-14; the revenue chart's fill is a little stronger. Then, at your request, pipeline columns were shortened to match the mockup: each shows its first 5 cards with an "N more" line (up to 50 more per click) and "Show fewer"; a card dragged into a column makes room rather than pushing a card out of view. `docs/spec.md` R-PIPE-05 and Concern 9 are updated, and `pipeline.spec.ts` has a test for it.
 
+- **Review of `mvp` against `main`** (done): reviewed with `docs/review.md`. No Important findings. Found and fixed:
+  1. Bug: dragging a card over a full pipeline column shows one extra card so nothing is pushed out of view, but that extra card stayed after a cancel, and grew by one each time the card re-entered the column (`Board.tsx`). Now only the column the card is over gets the extra card, and it's kept only if the card is dropped there. New test in `pipeline.spec.ts` (drag back and forth, cancel, both columns still show 5).
+  2. Bug: if two neighbouring cards ever shared a position, every drop between them failed with "The board has changed…", and refreshing didn't help (`deals.py`, `position_between`). Now a tie renumbers the column and the drop goes through, and a drop with only one neighbour never lands on another card's position, so ties aren't created. Two new tests in `test_positions.py`.
+  3. Nit: `.mcp.json` pinned `@playwright/mcp` to 0.0.86 instead of `@latest`.
+  Each new test was checked to fail on the old code. Full `npm test` passes.
+
 ## Left over
 
 - Nothing from the plan. Possible next steps, none started: sign-in and several users (the open question in `docs/intent.md`), and splitting the frontend bundle (Vite warns it is over 500 kB; it loads locally, so it doesn't matter yet).

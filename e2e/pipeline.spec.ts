@@ -209,3 +209,36 @@ test("a column shows 5 cards with 'N more' for the rest, and a card dropped belo
   await col.getByRole("button", { name: "Show fewer in New" }).click();
   await expect(col.locator(".card")).toHaveCount(5);
 });
+
+test("dragging back and forth over full columns and cancelling leaves them at 5 cards", async ({ page }) => {
+  await page.goto("/pipeline");
+  const newCol = column(page, "New");
+  const qualified = column(page, "Qualified");
+  await expect(newCol.locator(".card")).toHaveCount(5);
+  await expect(qualified.locator(".card")).toHaveCount(5);
+
+  // Pick up a Proposal card and cross New and Qualified several times.
+  const moving = column(page, "Proposal").locator(".card").first();
+  const a = (await moving.boundingBox())!;
+  const centre = async (col: typeof newCol) => {
+    const box = (await col.locator(".card").nth(2).boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2 + 10, a.y + a.height / 2 + 10, { steps: 4 });
+  for (let i = 0; i < 3; i++) {
+    for (const col of [newCol, qualified]) {
+      const p = await centre(col);
+      await page.mouse.move(p.x, p.y, { steps: 10 });
+      await page.waitForTimeout(60);
+      // While the card is over a full column, it shows one more card so none is pushed out.
+      await expect(col.locator(".card:not(.placeholder)")).toHaveCount(5);
+    }
+  }
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+
+  await expect(newCol.locator(".card")).toHaveCount(5);
+  await expect(qualified.locator(".card")).toHaveCount(5);
+});
