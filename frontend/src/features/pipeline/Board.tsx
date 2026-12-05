@@ -18,7 +18,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Deal, Stage } from "../../lib/types";
 import { STAGES, stageInfo } from "../deals/stages";
 import type { Board as BoardData } from "./api";
-import { Column, PAGE } from "./Column";
+import { Column, FIRST, MORE } from "./Column";
 import { CardBody } from "./DealCard";
 import { useMoveDeal } from "./useMoveDeal";
 
@@ -102,11 +102,23 @@ export function Board({ board, filter, onAdd, onOpen }: Props) {
     const from = containerOf(a.id);
     const to = containerOf(over.id);
     if (!from || !to || from === to) return;
+    const id = Number(a.id);
+    const overCard = Number(over.id);
+    // Where it goes: before the card it's over, or after it if it's past that card's middle;
+    // over the column's empty space, just below the last card on show.
+    const limit = limits[to] ?? FIRST;
+    const visible = columnDeals[to].filter((d) => d.id !== id).slice(0, limit);
+    const dragged = a.rect.current.translated;
+    const below = !!dragged && dragged.top + dragged.height / 2 > over.rect.top + over.rect.height / 2;
+    const overVisible = visible.findIndex((d) => d.id === overCard);
+    const afterId = overVisible >= 0 ? (below ? overCard : null) : (visible.at(-1)?.id ?? null);
+    const beforeId = overVisible >= 0 && !below ? overCard : null;
+    // The column shows one more card while this one is in it, so no card is pushed out of view.
+    if (visible.length === limit) setLimits((l) => ({ ...l, [to]: (l[to] ?? FIRST) + 1 }));
     setOrder((prev) => {
-      const id = Number(a.id);
       const target = prev[to].filter((x) => x !== id);
-      const overIndex = target.indexOf(Number(over.id));
-      target.splice(overIndex < 0 ? target.length : overIndex, 0, id);
+      const index = beforeId !== null ? target.indexOf(beforeId) : afterId !== null ? target.indexOf(afterId) + 1 : 0;
+      target.splice(index, 0, id);
       return { ...prev, [from]: prev[from].filter((x) => x !== id), [to]: target };
     });
   };
@@ -133,7 +145,8 @@ export function Board({ board, filter, onAdd, onOpen }: Props) {
   };
 
   const announcements: Announcements = {
-    onDragStart: ({ active: a }) => `Picked up ${byId.get(Number(a.id))?.name}. Use the arrow keys to move it, Space to drop it, Escape to cancel.`,
+    onDragStart: ({ active: a }) =>
+      `Picked up ${byId.get(Number(a.id))?.name}. Use the arrow keys to move it, Space to drop it, Escape to cancel.`,
     onDragOver: ({ active: a, over }) => {
       const stage = over && containerOf(over.id);
       return stage ? `${byId.get(Number(a.id))?.name} is over ${stageInfo(stage).label}.` : undefined;
@@ -154,16 +167,15 @@ export function Board({ board, filter, onAdd, onOpen }: Props) {
       const ids = order[stage];
       const key = term ? `${term}|${activeId ?? ""}` : "";
       const hit = cache.current.get(stage);
-      if (hit && hit.ids === ids && hit.key === key && hit.deals.every((d) => byId.get(d.id) === d)) return [stage, hit.deals];
+      if (hit && hit.ids === ids && hit.key === key && hit.deals.every((d) => byId.get(d.id) === d))
+        return [stage, hit.deals];
       const deals = ids.map((id) => byId.get(id)!).filter((d) => d && (matches(d) || d.id === activeId));
       cache.current.set(stage, { ids, key, deals });
       return [stage, deals];
     }),
   ) as Record<Stage, Deal[]>;
-  const showMore = useCallback(
-    (stage: Stage) => setLimits((l) => ({ ...l, [stage]: (l[stage] ?? PAGE) + PAGE })),
-    [],
-  );
+  const showMore = useCallback((stage: Stage) => setLimits((l) => ({ ...l, [stage]: (l[stage] ?? FIRST) + MORE })), []);
+  const showFewer = useCallback((stage: Stage) => setLimits((l) => ({ ...l, [stage]: FIRST })), []);
 
   const largestOpen = Math.max(0, ...board.columns.filter((c) => stageInfo(c.stage).open).map((c) => c.value));
 
@@ -182,7 +194,8 @@ export function Board({ board, filter, onAdd, onOpen }: Props) {
       accessibility={{
         announcements,
         screenReaderInstructions: {
-          draggable: "To move a deal, press Space to pick it up, use the arrow keys, then press Space to drop it. Press Enter to open it.",
+          draggable:
+            "To move a deal, press Space to pick it up, use the arrow keys, then press Space to drop it. Press Enter to open it.",
         },
       }}
     >
@@ -198,8 +211,9 @@ export function Board({ board, filter, onAdd, onOpen }: Props) {
               value={column.value}
               expected={column.expected}
               largestOpen={largestOpen}
-              limit={limits[info.id] ?? PAGE}
+              limit={limits[info.id] ?? FIRST}
               onShowMore={showMore}
+              onShowFewer={showFewer}
               onAdd={onAdd}
               onOpen={onOpen}
             />

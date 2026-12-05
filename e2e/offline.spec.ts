@@ -17,6 +17,10 @@ test("every page loads with outside requests blocked, using the three brand font
   expect(blocked).toEqual([]);
 
   await page.goto("/");
+  // A font only loads once something uses it: wait for the figures (JetBrains Mono) and the
+  // greeting (Instrument Serif) to be on screen before checking.
+  await expect(page.locator(".kpi .value").first()).toBeVisible();
+  await expect(page.locator(".greeting")).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   const loaded = await page.evaluate(() =>
     [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family.replace(/["']/g, "")),

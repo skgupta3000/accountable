@@ -76,10 +76,13 @@ function Content({ data }: { data: Dashboard }) {
       </section>
 
       <div className="row two-one">
-        <Panel title="Revenue won" meta={`Last 12 months by close date · *${parseDate(data.today).toLocaleString("en-US", { month: "long" })} to date`}>
+        <Panel
+          title="Revenue won"
+          meta={`Last 12 months by close date · *${parseDate(data.today).toLocaleString("en-US", { month: "long" })} to date`}
+        >
           <RevenueChart months={data.monthly} />
         </Panel>
-        <Panel title="Sales funnel" meta="Furthest stage reached">
+        <Panel title="Sales funnel" meta="Deals created in the last 12 months">
           <Funnel funnel={data.funnel} />
         </Panel>
       </div>
@@ -88,7 +91,14 @@ function Content({ data }: { data: Dashboard }) {
         <Panel title="Deals won" meta="Count per month">
           <DealsWonChart months={data.monthly} />
         </Panel>
-        <Panel title="Open pipeline" meta={<span className="mono">{money(data.pipeline.value)} · {money(data.pipeline.expected)} expected</span>}>
+        <Panel
+          title="Open pipeline"
+          meta={
+            <span className="mono">
+              {money(data.pipeline.value)} · {money(data.pipeline.expected)} expected
+            </span>
+          }
+        >
           <OpenPipeline pipeline={data.pipeline} />
         </Panel>
       </div>
@@ -97,19 +107,23 @@ function Content({ data }: { data: Dashboard }) {
         <FollowUps items={data.follow_ups} />
         <Panel title="Recent activity" meta="All records">
           {data.recent_activity.length ? (
-            <ul className="dash-list" aria-label="Recent activity">
-              {data.recent_activity.map((a) => (
-                <li key={a.id} className="dash-item">
-                  <TypeIcon type={a.type} />
-                  <div className="li-main">
-                    <div>{a.description}</div>
-                    <div className="li-sub">
-                      <RecordLink activity={a} /> · {dateTime(a.occurred_at)}
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <ShowSome items={data.recent_activity} label="Recent activity" more={(n) => `Show ${n} more`}>
+              {(shown) => (
+                <ul className="dash-list" aria-label="Recent activity">
+                  {shown.map((a) => (
+                    <li key={a.id} className="dash-item">
+                      <TypeIcon type={a.type} />
+                      <div className="li-main">
+                        <div>{a.description}</div>
+                        <div className="li-sub">
+                          <RecordLink activity={a} /> · {dateTime(a.occurred_at)}
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </ShowSome>
           ) : (
             <p className="muted">Nothing logged yet. Activities you log on contacts and deals show here.</p>
           )}
@@ -119,7 +133,17 @@ function Content({ data }: { data: Dashboard }) {
   );
 }
 
-function Kpi({ label, value, testId, children }: { label: string; value: string; testId: string; children: React.ReactNode }) {
+function Kpi({
+  label,
+  value,
+  testId,
+  children,
+}: {
+  label: string;
+  value: string;
+  testId: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className="panel kpi" data-testid={testId}>
       <div className="label">{label}</div>
@@ -201,16 +225,23 @@ function OpenPipeline({ pipeline }: { pipeline: Dashboard["pipeline"] }) {
 function FollowUps({ items }: { items: Activity[] }) {
   const overdue = items.filter((a) => a.overdue).length;
   const upcoming = items.length - overdue;
-  const meta =
-    items.length === 0 ? "" : `${overdue} overdue, ${upcoming} in the next 2 weeks`;
+  const meta = items.length === 0 ? "" : `${overdue} overdue, ${upcoming} in the next 2 weeks`;
   return (
     <Panel title="Follow-ups" meta={meta}>
       {items.length ? (
-        <ul className="dash-list" aria-label="Follow-ups">
-          {items.map((a) => (
-            <FollowUpRow key={a.id} activity={a} />
-          ))}
-        </ul>
+        <ShowSome
+          items={items}
+          label="Follow-ups"
+          more={(n) => `Show ${n} more ${n === 1 ? "follow-up" : "follow-ups"}`}
+        >
+          {(shown) => (
+            <ul className="dash-list" aria-label="Follow-ups">
+              {shown.map((a) => (
+                <FollowUpRow key={a.id} activity={a} />
+              ))}
+            </ul>
+          )}
+        </ShowSome>
       ) : (
         <p className="muted">No follow-ups due in the next two weeks.</p>
       )}
@@ -239,7 +270,11 @@ function FollowUpRow({ activity }: { activity: Activity }) {
         <div className="li-sub">
           {activity.contact_name && activity.contact_id ? (
             <>
-              {activity.deal_id ? activity.contact_name : <Link to={`/contacts/${activity.contact_id}`}>{activity.contact_name}</Link>}
+              {activity.deal_id ? (
+                activity.contact_name
+              ) : (
+                <Link to={`/contacts/${activity.contact_id}`}>{activity.contact_name}</Link>
+              )}
               {activity.deal_id ? " · " : ""}
             </>
           ) : null}
@@ -251,6 +286,32 @@ function FollowUpRow({ activity }: { activity: Activity }) {
         {shortDate(activity.follow_up_date!)}
       </div>
     </li>
+  );
+}
+
+/** The first few items, as in mockup D, with a button for the rest. */
+const FIRST = 6;
+function ShowSome<T>({
+  items,
+  more,
+  children,
+}: {
+  items: T[];
+  label: string;
+  more: (n: number) => string;
+  children: (shown: T[]) => React.ReactNode;
+}) {
+  const [all, setAll] = useState(false);
+  const hidden = items.length - FIRST;
+  return (
+    <>
+      {children(all ? items : items.slice(0, FIRST))}
+      {hidden > 0 ? (
+        <button type="button" className="show-more" onClick={() => setAll(!all)}>
+          {all ? "Show fewer" : more(hidden)}
+        </button>
+      ) : null}
+    </>
   );
 }
 

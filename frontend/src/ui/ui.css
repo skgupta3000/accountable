@@ -5,6 +5,8 @@
   display: grid;
   grid-template-columns: var(--sidebar) minmax(0, 1fr);
   min-height: 100vh;
+  /* The sidebar's white runs the full height of the page, however long it is. */
+  background: linear-gradient(to right, var(--panel) var(--sidebar), transparent var(--sidebar));
 }
 .sidebar {
   background: var(--panel);

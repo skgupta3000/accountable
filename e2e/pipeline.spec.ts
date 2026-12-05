@@ -39,7 +39,7 @@ test("header figures and six columns with totals match the API", async ({ page, 
     await expect(col.getByTestId("count")).toHaveText(`${c.count} ${c.count === 1 ? "deal" : "deals"}`);
     await expect(col.getByTestId("value")).toHaveText(money(c.value));
     if (i < 4) await expect(col.getByTestId("expected")).toHaveText(`${money(c.expected)} expected`);
-    await expect(col.locator(".card")).toHaveCount(Math.min(c.count, 50));
+    await expect(col.locator(".card")).toHaveCount(Math.min(c.count, 5));
   }
 });
 
@@ -169,4 +169,43 @@ test("a refused move puts the card back and says so", async ({ page, api, allowC
   await page.request.delete(`http://127.0.0.1:8100/api/deals/${deal.id}`);
   await drag(page, card(page, deal.id), column(page, "Proposal").locator(".col-body"));
   await expect(page.getByText(/The deal wasn't moved\. That deal doesn't exist/)).toBeVisible();
+});
+
+test("a column shows 5 cards with 'N more' for the rest, and a card dropped below them stays in view", async ({ page, api }) => {
+  const before = await api.get("/pipeline");
+  const newCount = before.columns[0].count;
+  expect(newCount).toBeGreaterThan(5);
+  await page.goto("/pipeline");
+  const col = column(page, "New");
+  await expect(col.locator(".card")).toHaveCount(5);
+  await expect(col.getByRole("button", { name: "Show " + Math.min(newCount - 5, 50) + " more in New" })).toHaveText(`${newCount - 5} more`);
+
+  // Drop a Qualified card on the empty space under New's fifth card.
+  const moving = column(page, "Qualified").locator(".card").first();
+  const id = Number(await moving.getAttribute("data-deal"));
+  const fifth = col.locator(".card").nth(4);
+  const fifthId = Number(await fifth.getAttribute("data-deal"));
+  const a = (await moving.boundingBox())!;
+  const f = (await fifth.boundingBox())!;
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2 + 10, a.y + a.height / 2 + 10, { steps: 4 });
+  await page.mouse.move(f.x + f.width / 2, f.y + f.height + 60, { steps: 12 });
+  await page.waitForTimeout(80);
+  await page.mouse.up();
+
+  await expect(col.locator(`[data-deal="${id}"]`)).toBeVisible();
+  await expect(col.locator(".card").nth(5)).toHaveAttribute("data-deal", String(id));
+  await expect.poll(async () => (await api.get(`/deals/${id}`)).stage).toBe("new");
+  const after = await api.get("/pipeline");
+  const order = after.columns[0].deals.map((d: { id: number }) => d.id);
+  expect(order.indexOf(id)).toBe(order.indexOf(fifthId) + 1);
+
+  // After a reload the column is back to 5; "more" and "Show fewer" work.
+  await page.reload();
+  await expect(col.locator(".card")).toHaveCount(5);
+  await col.getByRole("button", { name: /^Show \d+ more in New$/ }).click();
+  await expect(col.locator(".card")).toHaveCount(newCount + 1);
+  await col.getByRole("button", { name: "Show fewer in New" }).click();
+  await expect(col.locator(".card")).toHaveCount(5);
 });

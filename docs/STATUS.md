@@ -48,7 +48,9 @@ The MVP is built. All nine phases of `docs/plan.md` are done and `npm test` pass
     - Moving a card left or right with the keyboard didn't change column; Left and Right now jump to the next column.
   - Success criteria (`docs/intent.md`): 1 `start.spec.ts`; 2 `organizations`/`contacts`/`deals`/`persistence.spec.ts`; 3 `contacts.spec.ts` and the record-page tests; 4 `pipeline.spec.ts`; 5 `performance.spec.ts` and `test_performance.py`; 6 `activities.spec.ts`, `dashboard.spec.ts`; 7 `dashboard.spec.ts`; 8 and 9 the manual pass above. All met.
 
-- **Test runner** (done): `npm test` now runs all three suites even when one fails, prints a summary per suite and exits with 1 if any failed. Checked by adding a failing test to each suite (all three reported, exit 1) and by confirming every test file is collected (18 pytest, 12 Vitest, 11 Playwright). `AGENTS.md` has a Testing section saying to run it before calling work done.
+- **Test runner** (done): `npm test` now runs all three suites even when one fails, prints a summary per suite and exits with 1 if any failed. Checked by adding a failing test to each suite (all three reported, exit 1) and by confirming every test file is collected (18 pytest, 12 Vitest, 11 Playwright). `AGENTS.md` has a Testing section saying to run it before calling work done. Each run's output is also saved to `test-results/last-run.txt`.
+
+- **Mockup comparison** (done): the dashboard and pipeline screenshotted with Playwright next to the mockup D images. Fixed: the dashboard's follow-ups and recent activity now show the first 6 (as in the mockup), with a button for the rest; the sidebar's white runs the full page height; the funnel subtitle reads "Deals created in the last 12 months", as in the mockup and R-API-14; the revenue chart's fill is a little stronger. Then, at your request, pipeline columns were shortened to match the mockup: each shows its first 5 cards with an "N more" line (up to 50 more per click) and "Show fewer"; a card dragged into a column makes room rather than pushing a card out of view. `docs/spec.md` R-PIPE-05 and Concern 9 are updated, and `pipeline.spec.ts` has a test for it.
 
 ## Left over
 

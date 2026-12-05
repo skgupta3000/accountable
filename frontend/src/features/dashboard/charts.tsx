@@ -71,7 +71,7 @@ export function RevenueChart({ months }: { months: Month[] }) {
           <AreaChart data={data} margin={{ top: 12, right: 14, bottom: 0, left: 0 }}>
             <defs>
               <linearGradient id="won-fill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#06D6A0" stopOpacity={0.18} />
+                <stop offset="0%" stopColor="#06D6A0" stopOpacity={0.3} />
                 <stop offset="100%" stopColor="#06D6A0" stopOpacity={0} />
               </linearGradient>
             </defs>

@@ -175,3 +175,20 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.show-more {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--page);
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.show-more:hover {
+  color: var(--ink);
+}

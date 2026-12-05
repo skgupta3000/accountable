@@ -43,7 +43,13 @@ test("header, tiles, charts and panels are there, with figures matching the API"
   await expect(open.locator("tbody tr")).toHaveCount(4);
   await expect(open.locator("tbody tr").first()).toContainText(money(data.pipeline.stages[0].value));
 
-  await expect(page.getByRole("list", { name: "Recent activity" }).locator("li")).toHaveCount(data.recent_activity.length);
+  // The first six, as in mockup D, then a button for the rest.
+  const recent = page.getByRole("list", { name: "Recent activity" }).locator("li");
+  await expect(recent).toHaveCount(Math.min(6, data.recent_activity.length));
+  if (data.recent_activity.length > 6) {
+    await page.getByRole("button", { name: `Show ${data.recent_activity.length - 6} more` }).click();
+    await expect(recent).toHaveCount(data.recent_activity.length);
+  }
   await expect(page.getByRole("list", { name: "Recent activity" }).locator("li").first()).toContainText(data.recent_activity[0].description);
 });
 
@@ -84,6 +90,9 @@ test("follow-ups: overdue first, new ones appear, done ones go", async ({ page, 
   await page.getByRole("link", { name: "Dashboard" }).click();
   const list = page.getByRole("list", { name: "Follow-ups" });
   const items = list.locator("li");
+  await expect(items.first()).toBeVisible();
+  const showAll = page.getByRole("button", { name: /^Show \d+ more follow-ups?$/ });
+  if (await showAll.isVisible()) await showAll.click();
   await expect(items.filter({ hasText: "Send Sam the contract" })).toBeVisible();
   const texts = await items.allInnerTexts();
   const lastOverdue = texts.map((t) => t.includes("Overdue")).lastIndexOf(true);
