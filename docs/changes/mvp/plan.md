@@ -1,6 +1,8 @@
 # Accountable MVP: Plan
 
-How the MVP in `docs/intent.md` gets built, following `docs/spec.md` and the chosen design (mockup D in `docs/mockups/`). It follows the spec's build order (section 8). The one change is a throwaway speed test of the pipeline board early on, because that is the biggest risk.
+> The MVP's plan, kept as a record of how it was built. It refers to the spec as it was then (including its section 8, build order, since removed). `docs/spec.md` describes the product as it is now.
+
+How the MVP in `docs/changes/mvp/intent.md` gets built, following `docs/spec.md` and the chosen design (mockup D in `docs/mockups/`). It follows the spec's build order (section 8). The one change is a throwaway speed test of the pipeline board early on, because that is the biggest risk.
 
 The IDs in backticks (`R-…` for requirements, `C1` to `C12` for concerns) are the ones in `docs/spec.md`. Each phase lists the IDs it delivers, each test lists the IDs it covers, and section 5 checks that every ID has both.
 
@@ -164,7 +166,7 @@ Each phase ends with `npm test` passing and a short `docs/STATUS.md` update. A p
 - Fix what the manual pass finds.
 - `docs/STATUS.md`: how to run, what's done, anything left over.
 
-**Done when:** every success criterion in `docs/intent.md` has been checked and noted as met.
+**Done when:** every success criterion in `docs/changes/mvp/intent.md` has been checked and noted as met.
 
 ---
 
@@ -192,7 +194,7 @@ Each phase ends with `npm test` passing and a short `docs/STATUS.md` update. A p
 
 ## 4. Proof
 
-The MVP is proven by the tests below, all run by `npm test`, plus the manual pass in Phase 9. "Covers" lists the spec IDs each test proves, and SC1 to SC9 are the success criteria in `docs/intent.md`. Tests marked **new** were added after the traceability check found gaps.
+The MVP is proven by the tests below, all run by `npm test`, plus the manual pass in Phase 9. "Covers" lists the spec IDs each test proves, and SC1 to SC9 are the success criteria in `docs/changes/mvp/intent.md`. Tests marked **new** were added after the traceability check found gaps.
 
 ### Backend unit tests (pytest, `backend/tests/`)
 | File | What it proves | Covers |
