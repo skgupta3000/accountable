@@ -6,12 +6,18 @@ type Props = { value: string; onChange: (value: string) => void; placeholder: st
 /** A search box that tells its owner 250 ms after typing stops (R-TBL-01). */
 export function SearchBox({ value, onChange, placeholder, delay = 250 }: Props) {
   const [text, setText] = useState(value);
+  const [lastValue, setLastValue] = useState(value);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef(onChange);
-  latest.current = onChange;
 
   // Follow outside changes (back button, a cleared filter).
-  useEffect(() => setText(value), [value]);
+  if (value !== lastValue) {
+    setLastValue(value);
+    setText(value);
+  }
+  useEffect(() => {
+    latest.current = onChange;
+  }, [onChange]);
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
 
   return (

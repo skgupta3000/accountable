@@ -15,8 +15,11 @@ export type ListParams = {
  * A table's search, sort, page and filters, kept in the URL so a refresh keeps the view (R-TBL-06).
  * Defaults are left out of the URL to keep it short.
  */
-export function useListParams(defaults: { sort: string; dir: SortDir }, filterNames: readonly string[] = []) {
+const NO_FILTERS: readonly string[] = [];
+
+export function useListParams(defaults: { sort: string; dir: SortDir }, filterNames = NO_FILTERS) {
   const [search, setSearch] = useSearchParams();
+  const { sort: defaultSort, dir: defaultDir } = defaults;
 
   const params: ListParams = useMemo(() => {
     const filters: Record<string, string> = {};
@@ -27,13 +30,12 @@ export function useListParams(defaults: { sort: string; dir: SortDir }, filterNa
     const dir = search.get("dir");
     return {
       q: search.get("q") ?? "",
-      sort: search.get("sort") ?? defaults.sort,
-      dir: dir === "asc" || dir === "desc" ? dir : defaults.dir,
+      sort: search.get("sort") ?? defaultSort,
+      dir: dir === "asc" || dir === "desc" ? dir : defaultDir,
       page: Math.max(1, Number(search.get("page")) || 1),
       filters,
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, defaults.sort, defaults.dir, filterNames.join(",")]);
+  }, [search, defaultSort, defaultDir, filterNames]);
 
   const update = useCallback(
     (changes: Record<string, string | null>, replace = false) => {

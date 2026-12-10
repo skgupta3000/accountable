@@ -299,7 +299,10 @@ As in `d-pipeline.png`:
 ```
 package.json            npm scripts, workspaces: ["frontend"]
 pyproject.toml, uv.lock
-scripts/test.mjs        runs the three test suites behind `npm test`
+scripts/
+  test.mjs, check.mjs   behind `npm test` and `npm run check`
+  steps.mjs             the commands they run
+  run-steps.mjs         runs them all, prints a summary, saves the output
 backend/accountable/
   main.py               app, mounts area routers under /api, seeds on first start
   config.py             settings (database path, time zone) and today()/now()
@@ -331,8 +334,11 @@ docs/
 ```
 
 - `R-CMD-02` `npm run dev` — runs `uv run uvicorn` (port 8000) and Vite (port 5173) together via `concurrently`; open http://localhost:5173.
-- `R-CMD-03` `npm test` — pytest, then Vitest, then Playwright; runs every suite even when one fails, prints a summary per suite, saves the output to `test-results/last-run.txt` and exits with 1 if any test failed.
+- `R-CMD-03` `npm test` — pytest, then Vitest, then Playwright; runs every suite even when one fails, prints a summary per suite, fails a unit test suite below 80% coverage, saves the output to `test-results/last-run.txt` and exits with 1 if any test failed.
 - `R-CMD-04` `npm run seed` — resets the database to the sample data.
+- `R-CMD-05` `npm run check` — gitleaks (git history and the files on disk, allowing the git-ignored `.env`), Prettier, ESLint (recommended TypeScript, React Hooks and accessibility rules), tsc, ruff format, ruff check and ty, then the three test suites. ESLint's `complexity` rule and ruff's `C901` hold each function to a cyclomatic complexity of 15. Runs every step even when one fails, prints a summary, saves the output to `test-results/last-check.txt` and exits with 1 if any step failed.
+- `R-CMD-06` `npm run check:quick` — the same, without the end-to-end tests.
+- `R-CMD-07` `npm run format` — fixes the formatting with Prettier and ruff format.
 
 ---
 

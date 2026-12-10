@@ -16,7 +16,8 @@ function setup(props: Partial<Parameters<typeof DealForm>[0]> = {}) {
   return { calls, user: userEvent.setup() };
 }
 const field = (name: RegExp | string) => screen.getByLabelText(name);
-const sent = (calls: ReturnType<typeof mockApi>) => calls.find((c) => c.method !== "GET")?.body as Record<string, unknown>;
+const sent = (calls: ReturnType<typeof mockApi>) =>
+  calls.find((c) => c.method !== "GET")?.body as Record<string, unknown>;
 
 describe("DealForm", () => {
   it("marks the required fields and explains what's missing in plain words", async () => {
@@ -45,7 +46,11 @@ describe("DealForm", () => {
     await screen.findByRole("option", { name: "Acme" });
     await user.selectOptions(field(/^Organization/), "1");
     await within(contact).findByRole("option", { name: "Jane Doe, CFO" });
-    expect(within(contact).getAllByRole("option").map((o) => o.textContent)).toEqual(["No main contact", "Bob Ray", "Jane Doe, CFO"]);
+    expect(
+      within(contact)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["No main contact", "Bob Ray", "Jane Doe, CFO"]);
     expect(calls.some((c) => c.url.includes("organization_id=1"))).toBe(true);
     await user.selectOptions(contact, "11");
     expect(contact.value).toBe("11");
@@ -88,7 +93,16 @@ describe("DealForm", () => {
   });
 
   it("edits a deal, showing its value in dollars and its contact", async () => {
-    const deal = { id: 5, name: "Renewal", organization_id: 1, contact_id: 11, stage: "proposal" as const, value: 1_250_000, probability: 40, close_date: "2027-01-10" };
+    const deal = {
+      id: 5,
+      name: "Renewal",
+      organization_id: 1,
+      contact_id: 11,
+      stage: "proposal" as const,
+      value: 1_250_000,
+      probability: 40,
+      close_date: "2027-01-10",
+    };
     const { user, calls } = setup({ deal });
     expect(field(/Value/)).toHaveValue("12500");
     expect(field(/Probability/)).toHaveValue("40");
@@ -103,7 +117,10 @@ describe("DealForm", () => {
     mockApi({
       "GET /api/organizations": orgList,
       "GET /api/contacts/options": contactOptions,
-      "POST /api/deals": () => new Response(JSON.stringify({ detail: "The main contact must work at the deal's organization." }), { status: 400 }),
+      "POST /api/deals": () =>
+        new Response(JSON.stringify({ detail: "The main contact must work at the deal's organization." }), {
+          status: 400,
+        }),
     });
     renderWithApp(<DealForm open onOpenChange={() => {}} organizationId={1} />);
     const user = userEvent.setup();

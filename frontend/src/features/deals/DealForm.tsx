@@ -1,13 +1,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
-import { errorMessage } from "../../lib/api";
 import { centsToDollars, dollarsToCents } from "../../lib/format";
 import type { Deal, Stage } from "../../lib/types";
-import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
 import { Field } from "../../ui/Field";
+import { FormActions } from "../../ui/FormActions";
 import { useContactOptions } from "../contacts/api";
 import { useOrganizationOptions } from "../organizations/api";
 import { useSaveDeal } from "./api";
@@ -54,27 +53,68 @@ export function DealForm({ open, onOpenChange, ...rest }: Props) {
   );
 }
 
-function Body({ deal, organizationId, contactId, stage, onSaved, onDone }: Omit<Props, "open" | "onOpenChange"> & { onDone: () => void }) {
+type Prefill = Pick<Props, "deal" | "organizationId" | "contactId" | "stage">;
+
+/** The form's values for an existing deal, or for a new one with what's known already. */
+function startingValues({ deal, organizationId, contactId, stage }: Prefill): Values {
+  if (deal) {
+    return {
+      name: deal.name,
+      organization_id: String(deal.organization_id),
+      contact_id: String(deal.contact_id ?? contactId ?? ""),
+      stage: deal.stage,
+      value: centsToDollars(deal.value),
+      probability: String(deal.probability),
+      close_date: deal.close_date ?? "",
+    };
+  }
+  const startStage = stage ?? "new";
+  return {
+    name: "",
+    organization_id: String(organizationId ?? ""),
+    contact_id: String(contactId ?? ""),
+    stage: startStage,
+    value: "",
+    probability: String(usualProbability(startStage)),
+    close_date: "",
+  };
+}
+
+/** What the API is sent: dollars become cents and empty optional fields become null. */
+function toRequest(values: Values) {
+  return {
+    name: values.name,
+    organization_id: Number(values.organization_id),
+    contact_id: values.contact_id ? Number(values.contact_id) : null,
+    stage: values.stage,
+    value: dollarsToCents(values.value)!,
+    probability: Number(values.probability),
+    close_date: values.close_date || null,
+  };
+}
+
+function Body({
+  deal,
+  organizationId,
+  contactId,
+  stage,
+  onSaved,
+  onDone,
+}: Omit<Props, "open" | "onOpenChange"> & { onDone: () => void }) {
   const save = useSaveDeal();
   const organizations = useOrganizationOptions();
-  const startStage = deal?.stage ?? stage ?? "new";
   const { register, handleSubmit, formState, control, setValue, getValues } = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: {
-      name: deal?.name ?? "",
-      organization_id: String(deal?.organization_id ?? organizationId ?? ""),
-      contact_id: String(deal?.contact_id ?? contactId ?? ""),
-      stage: startStage,
-      value: deal ? centsToDollars(deal.value) : "",
-      probability: String(deal?.probability ?? usualProbability(startStage)),
-      close_date: deal?.close_date ?? "",
-    },
+    defaultValues: startingValues({ deal, organizationId, contactId, stage }),
   });
   const errors = formState.errors;
   const orgId = Number(useWatch({ control, name: "organization_id" })) || null;
   // Only people at the chosen organization can be the main contact (R-FORM-02).
   const contacts = useContactOptions({ organization_id: orgId }, Boolean(orgId));
-  const contactOptions = orgId && contacts.data?.every((c) => c.organization_id === orgId) ? contacts.data : [];
+  const contactOptions = useMemo(
+    () => (orgId && contacts.data?.every((c) => c.organization_id === orgId) ? contacts.data : []),
+    [orgId, contacts.data],
+  );
 
   // Both lists load after the form opens; show the pre-filled choices once they're there.
   useEffect(() => {
@@ -93,16 +133,7 @@ function Body({ deal, organizationId, contactId, stage, onSaved, onDone }: Omit<
   });
 
   const submit = handleSubmit(async (values) => {
-    const body = {
-      name: values.name,
-      organization_id: Number(values.organization_id),
-      contact_id: values.contact_id ? Number(values.contact_id) : null,
-      stage: values.stage,
-      value: dollarsToCents(values.value)!,
-      probability: Number(values.probability),
-      close_date: values.close_date || null,
-    };
-    const saved = await save.mutateAsync({ id: deal?.id, body }).catch(() => null);
+    const saved = await save.mutateAsync({ id: deal?.id, body: toRequest(values) }).catch(() => null);
     if (!saved) return;
     onSaved?.(saved);
     onDone();
@@ -112,7 +143,7 @@ function Body({ deal, organizationId, contactId, stage, onSaved, onDone }: Omit<
     <form onSubmit={submit} noValidate>
       <div className="form-grid">
         <Field label="Name" required error={errors.name?.message} wide>
-          {(p) => <input {...p} {...register("name")} autoFocus />}
+          {(p) => <input {...p} {...register("name")} />}
         </Field>
         <Field label="Organization" required error={errors.organization_id?.message}>
           {(p) => (
@@ -165,13 +196,12 @@ function Body({ deal, organizationId, contactId, stage, onSaved, onDone }: Omit<
           {(p) => <input {...p} {...register("close_date")} type="date" />}
         </Field>
       </div>
-      {save.isError ? <p className="notice error">{errorMessage(save.error)}</p> : null}
-      <div className="dialog-actions">
-        <Button onClick={onDone}>Cancel</Button>
-        <Button type="submit" variant="primary" disabled={formState.isSubmitting}>
-          {deal ? "Save changes" : "Add deal"}
-        </Button>
-      </div>
+      <FormActions
+        error={save.error}
+        submitting={formState.isSubmitting}
+        submitLabel={deal ? "Save changes" : "Add deal"}
+        onCancel={onDone}
+      />
     </form>
   );
 }

@@ -88,8 +88,10 @@ def test_activities_across_contacts_and_deals(seeded):
 def test_stage_history_matches_each_deal(seeded):
     acts = rows(seeded, activities)
     for deal in rows(seeded, deals):
-        history = sorted((a for a in acts if a["type"] == "stage_change" and a["deal_id"] == deal["id"]),
-                         key=lambda a: a["occurred_at"])
+        history = sorted(
+            (a for a in acts if a["type"] == "stage_change" and a["deal_id"] == deal["id"]),
+            key=lambda a: a["occurred_at"],
+        )
         stage, reached = "new", "new"
         for a in history:
             assert a["from_stage"] == stage
@@ -170,7 +172,9 @@ def test_seed_command_rebuilds_the_database(tmp_path):
         conn.execute(deals.delete())
     engine.dispose()
     env = {**__import__("os").environ, "ACCOUNTABLE_DB": str(path)}
-    result = subprocess.run([sys.executable, "-m", "accountable.seed"], env=env, capture_output=True, text=True)
+    result = subprocess.run(
+        [sys.executable, "-m", "accountable.seed"], env=env, capture_output=True, text=True, check=False
+    )
     assert result.returncode == 0, result.stderr
     assert "Database reset to the sample data" in result.stdout
     engine = make_engine(path)

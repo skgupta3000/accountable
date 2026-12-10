@@ -1,4 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
+import type { Board } from "../frontend/src/features/pipeline/api";
+import type { Deal } from "../frontend/src/lib/types";
 import { expect, test, today } from "./fixtures";
 
 const column = (page: Page, label: string) => page.getByRole("region", { name: `${label} column` });
@@ -8,11 +10,17 @@ const names = (col: Locator) => col.locator(".card .n").allInnerTexts();
 /** Filters the board and waits until only matching cards are left. */
 async function filterBoard(page: Page, text: string) {
   await page.getByPlaceholder("Search deals").fill(text);
-  await expect.poll(async () => (await page.locator(".card .n").allInnerTexts()).every((n) => n.includes(text))).toBe(true);
+  await expect
+    .poll(async () => (await page.locator(".card .n").allInnerTexts()).every((n) => n.includes(text)))
+    .toBe(true);
 }
 
-/** Drags with the mouse in small steps, the way a person would. */
+/**
+ * Drags with the mouse in small steps, the way a person would. It waits for the cards to stop
+ * sliding after the last drop first, as a person would, so it doesn't grab a card mid-slide.
+ */
 async function drag(page: Page, from: Locator, to: Locator, where: "top" | "bottom" | "middle" = "middle") {
+  await page.waitForFunction(() => document.getAnimations().length === 0);
   const a = (await from.boundingBox())!;
   const b = (await to.boundingBox())!;
   const y = where === "top" ? b.y + 4 : where === "bottom" ? b.y + b.height - 4 : b.y + b.height / 2;
@@ -25,7 +33,7 @@ async function drag(page: Page, from: Locator, to: Locator, where: "top" | "bott
 }
 
 test("header figures and six columns with totals match the API", async ({ page, api }) => {
-  const data = await api.get("/pipeline");
+  const data = await api.get<Board>("/pipeline");
   await page.goto("/pipeline");
   await expect(page.getByRole("heading", { name: "Pipeline", level: 1 })).toBeVisible();
   const money = (cents: number) => `$${Math.round(cents / 100).toLocaleString("en-US")}`;
@@ -43,10 +51,17 @@ test("header figures and six columns with totals match the API", async ({ page, 
   }
 });
 
-test("a card shows value, name, organization, initials and date; late ones stand out; click opens it", async ({ page, api }) => {
+test("a card shows value, name, organization, initials and date; late ones stand out; click opens it", async ({
+  page,
+  api,
+}) => {
   const org = await api.org("Kestrel Kitchens");
   const kim = await api.contact(org, "Kim Kestrel");
-  const onTime = await api.deal(org, "Kestrel ovens", { value: 4_250_000, contact_id: kim.id, close_date: "2027-03-14" });
+  const onTime = await api.deal(org, "Kestrel ovens", {
+    value: 4_250_000,
+    contact_id: kim.id,
+    close_date: "2027-03-14",
+  });
   const late = await api.deal(org, "Kestrel fridges", { close_date: today(-2) });
   await page.goto("/pipeline");
   const c = card(page, onTime.id);
@@ -66,7 +81,7 @@ test("dragging to another column changes the stage and probability, at once and 
   const deal = await api.deal(org, "Lapwing lorries", { value: 2_000_000 });
   await page.goto("/pipeline");
   await filterBoard(page, "Lapwing");
-  const before = await api.get("/pipeline");
+  const before = await api.get<Board>("/pipeline");
   const proposalBefore = before.columns[2];
 
   await drag(page, card(page, deal.id), column(page, "Proposal").locator(".col-body"));
@@ -75,7 +90,7 @@ test("dragging to another column changes the stage and probability, at once and 
   const money = (cents: number) => `$${Math.round(cents / 100).toLocaleString("en-US")}`;
   await expect(page.getByTestId("open-expected")).toHaveText(money(before.totals.expected - 200_000 + 1_000_000));
 
-  await expect.poll(async () => (await api.get(`/deals/${deal.id}`)).stage).toBe("proposal");
+  await expect.poll(async () => (await api.get<Deal>(`/deals/${deal.id}`)).stage).toBe("proposal");
   await page.goto("/deals?q=Lapwing");
   const row = page.getByRole("row", { name: /Lapwing lorries/ });
   await expect(row).toContainText("Proposal");
@@ -119,11 +134,11 @@ test("moving to Won dates it today; Won and Lost show only the last 30 days", as
   await drag(page, card(page, deal.id), column(page, "Won").locator(".col-body"));
   const won = column(page, "Won").locator(`[data-deal="${deal.id}"]`);
   await expect(won).toHaveClass(/closed/);
-  await expect.poll(async () => (await api.get(`/deals/${deal.id}`)).close_date).toBe(today());
+  await expect.poll(async () => (await api.get<Deal>(`/deals/${deal.id}`)).close_date).toBe(today());
   const d = new Date();
   const label = `Closed ${d.getDate()} ${d.toLocaleString("en-GB", { month: "short" })}`;
   await expect(won.locator(".dt")).toHaveText(label);
-  expect((await api.get(`/deals/${deal.id}`)).probability).toBe(100);
+  expect((await api.get<Deal>(`/deals/${deal.id}`)).probability).toBe(100);
 });
 
 test('"Add deal" in a column puts the new deal at the top of that column, at that stage', async ({ page, api }) => {
@@ -153,7 +168,7 @@ test("a card can be moved with the keyboard", async ({ page, api }) => {
   await expect(page.getByText("Plover pellets is over Qualified.")).toBeAttached();
   await page.keyboard.press("Space");
   await expect(column(page, "Qualified").locator(`[data-deal="${deal.id}"]`)).toBeVisible();
-  await expect.poll(async () => (await api.get(`/deals/${deal.id}`)).stage).toBe("qualified");
+  await expect.poll(async () => (await api.get<Deal>(`/deals/${deal.id}`)).stage).toBe("qualified");
   // Enter opens it.
   await card(page, deal.id).focus();
   await page.keyboard.press("Enter");
@@ -171,14 +186,19 @@ test("a refused move puts the card back and says so", async ({ page, api, allowC
   await expect(page.getByText(/The deal wasn't moved\. That deal doesn't exist/)).toBeVisible();
 });
 
-test("a column shows 5 cards with 'N more' for the rest, and a card dropped below them stays in view", async ({ page, api }) => {
-  const before = await api.get("/pipeline");
+test("a column shows 5 cards with 'N more' for the rest, and a card dropped below them stays in view", async ({
+  page,
+  api,
+}) => {
+  const before = await api.get<Board>("/pipeline");
   const newCount = before.columns[0].count;
   expect(newCount).toBeGreaterThan(5);
   await page.goto("/pipeline");
   const col = column(page, "New");
   await expect(col.locator(".card")).toHaveCount(5);
-  await expect(col.getByRole("button", { name: "Show " + Math.min(newCount - 5, 50) + " more in New" })).toHaveText(`${newCount - 5} more`);
+  await expect(col.getByRole("button", { name: "Show " + Math.min(newCount - 5, 50) + " more in New" })).toHaveText(
+    `${newCount - 5} more`,
+  );
 
   // Drop a Qualified card on the empty space under New's fifth card.
   const moving = column(page, "Qualified").locator(".card").first();
@@ -196,8 +216,8 @@ test("a column shows 5 cards with 'N more' for the rest, and a card dropped belo
 
   await expect(col.locator(`[data-deal="${id}"]`)).toBeVisible();
   await expect(col.locator(".card").nth(5)).toHaveAttribute("data-deal", String(id));
-  await expect.poll(async () => (await api.get(`/deals/${id}`)).stage).toBe("new");
-  const after = await api.get("/pipeline");
+  await expect.poll(async () => (await api.get<Deal>(`/deals/${id}`)).stage).toBe("new");
+  const after = await api.get<Board>("/pipeline");
   const order = after.columns[0].deals.map((d: { id: number }) => d.id);
   expect(order.indexOf(id)).toBe(order.indexOf(fifthId) + 1);
 

@@ -1,6 +1,9 @@
 import { expect, test } from "./fixtures";
 
-test("log a note, call and email on a contact and a deal; shared ones show in both timelines", async ({ page, api }) => {
+test("log a note, call and email on a contact and a deal; shared ones show in both timelines", async ({
+  page,
+  api,
+}) => {
   const org = await api.org("Eider Estates");
   const eve = await api.contact(org, "Eve Eider");
   const deal = await api.deal(org, "Eider lease", { contact_id: eve.id });
@@ -20,7 +23,9 @@ test("log a note, call and email on a contact and a deal; shared ones show in bo
   await log("Call", "Call with Eve about the lease", true);
   await log("Email", "Emailed Eve the draft");
   await expect(timeline.locator("> li .entry-text")).toHaveText([
-    "Emailed Eve the draft", "Call with Eve about the lease", "First note about Eve",
+    "Emailed Eve the draft",
+    "Call with Eve about the lease",
+    "First note about Eve",
   ]);
 
   await page.goto(`/deals/${deal.id}`);

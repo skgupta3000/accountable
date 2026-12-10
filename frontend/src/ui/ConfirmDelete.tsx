@@ -44,6 +44,7 @@ export function ConfirmDelete({ kind, id, name, open, onOpenChange, onDeleted }:
   });
 
   const blocked = impact.data && !impact.data.can_delete;
+  const close = () => onOpenChange(false);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title={blocked ? `${name} can't be deleted` : `Delete ${name}?`}>
@@ -54,34 +55,8 @@ export function ConfirmDelete({ kind, id, name, open, onOpenChange, onDeleted }:
           <p className={blocked ? "notice warn" : "notice"}>{impact.data.message}</p>
           {blocked ? (
             <div className="form-grid" style={{ marginTop: 14 }}>
-              {impact.data.contacts?.length ? (
-                <div>
-                  <strong>Contacts</strong>
-                  <ul className="impact-list">
-                    {impact.data.contacts.map((c) => (
-                      <li key={c.id}>
-                        <Link to={`/contacts/${c.id}`} onClick={() => onOpenChange(false)}>
-                          {c.name}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-              {impact.data.deals?.length ? (
-                <div>
-                  <strong>Deals</strong>
-                  <ul className="impact-list">
-                    {impact.data.deals.map((d) => (
-                      <li key={d.id}>
-                        <Link to={`/deals/${d.id}`} onClick={() => onOpenChange(false)}>
-                          {d.name}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
+              <LinkedRecords title="Contacts" path="contacts" records={impact.data.contacts} onFollow={close} />
+              <LinkedRecords title="Deals" path="deals" records={impact.data.deals} onFollow={close} />
             </div>
           ) : (
             <p className="muted" style={{ marginBottom: 0 }}>
@@ -92,7 +67,7 @@ export function ConfirmDelete({ kind, id, name, open, onOpenChange, onDeleted }:
       ) : null}
       {remove.isError ? <p className="notice error">{errorMessage(remove.error)}</p> : null}
       <div className="dialog-actions">
-        <Button onClick={() => onOpenChange(false)}>{blocked ? "Close" : "Cancel"}</Button>
+        <Button onClick={close}>{blocked ? "Close" : "Cancel"}</Button>
         {impact.data && !blocked ? (
           <Button variant="danger" onClick={() => remove.mutate()} disabled={remove.isPending}>
             {remove.isPending ? "Deleting…" : "Delete"}
@@ -100,5 +75,31 @@ export function ConfirmDelete({ kind, id, name, open, onOpenChange, onDeleted }:
         ) : null}
       </div>
     </Dialog>
+  );
+}
+
+type LinkedRecordsProps = {
+  title: string;
+  path: string;
+  records?: { id: number; name: string }[];
+  onFollow: () => void;
+};
+
+/** The records that stop the delete, each a link to its page. Nothing if there are none. */
+function LinkedRecords({ title, path, records, onFollow }: LinkedRecordsProps) {
+  if (!records?.length) return null;
+  return (
+    <div>
+      <strong>{title}</strong>
+      <ul className="impact-list">
+        {records.map((record) => (
+          <li key={record.id}>
+            <Link to={`/${path}/${record.id}`} onClick={onFollow}>
+              {record.name}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

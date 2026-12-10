@@ -1,6 +1,6 @@
 """The pipeline board and the move route (uses the stage-change and position functions in deals.py)."""
 
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
@@ -24,21 +24,28 @@ class MoveIn(BaseModel):
 def board(conn: Connection) -> dict:
     """Open deals, plus Won and Lost closed in the last 30 days, by stage and position (R-API-09)."""
     since = config.last_30_days_start()
-    rows = deal_rows(conn, DEAL_ROW.where(or_(
-        deals.c.stage.in_(OPEN_STAGES),
-        and_(deals.c.stage.in_(CLOSED_STAGES), deals.c.close_date >= since),
-    )).order_by(deals.c.position, deals.c.id))
+    rows = deal_rows(
+        conn,
+        DEAL_ROW.where(
+            or_(
+                deals.c.stage.in_(OPEN_STAGES),
+                and_(deals.c.stage.in_(CLOSED_STAGES), deals.c.close_date >= since),
+            )
+        ).order_by(deals.c.position, deals.c.id),
+    )
 
-    columns = []
+    columns: list[dict[str, Any]] = []
     for stage in STAGES:
         cards = [r for r in rows if r["stage"] == stage]
-        columns.append({
-            "stage": stage,
-            "count": len(cards),
-            "value": sum(c["value"] for c in cards),
-            "expected": sum(c["expected"] for c in cards),
-            "deals": cards,
-        })
+        columns.append(
+            {
+                "stage": stage,
+                "count": len(cards),
+                "value": sum(c["value"] for c in cards),
+                "expected": sum(c["expected"] for c in cards),
+                "deals": cards,
+            }
+        )
     open_columns = [c for c in columns if c["stage"] in OPEN_STAGES]
     return {
         "columns": columns,

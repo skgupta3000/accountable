@@ -6,7 +6,7 @@ days" are worked out in the local time zone of the computer running the app.
 """
 
 import os
-from datetime import date, datetime, time, timedelta, timezone, tzinfo
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -33,7 +33,7 @@ def local_tz() -> tzinfo:
     name = os.environ.get("ACCOUNTABLE_TZ")
     if name:
         return ZoneInfo(name)
-    return datetime.now().astimezone().tzinfo or timezone.utc
+    return datetime.now().astimezone().tzinfo or UTC
 
 
 _fixed_now: datetime | None = None
@@ -50,8 +50,8 @@ def set_now(value: datetime | None) -> None:
 def now() -> datetime:
     """The current time, in UTC."""
     if _fixed_now is not None:
-        return _fixed_now.astimezone(timezone.utc)
-    return datetime.now(timezone.utc)
+        return _fixed_now.astimezone(UTC)
+    return datetime.now(UTC)
 
 
 def local_now() -> datetime:
@@ -75,7 +75,7 @@ def add_months(day: date, months: int) -> date:
 
 def start_of_day_utc(day: date) -> datetime:
     """Local midnight at the start of `day`, as a UTC timestamp."""
-    return datetime.combine(day, time(), tzinfo=local_tz()).astimezone(timezone.utc)
+    return datetime.combine(day, time(), tzinfo=local_tz()).astimezone(UTC)
 
 
 def last_30_days_start() -> date:

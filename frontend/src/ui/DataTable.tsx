@@ -87,10 +87,18 @@ export function DataTable<T extends { id: number }>(props: Props<T>) {
                   return (
                     <th key={header.id} className={col?.align === "right" ? "right" : undefined} aria-sort={ariaSort}>
                       {col?.sort ? (
-                        <button type="button" className={`sort-btn${sorted ? " sorted" : ""}`} onClick={() => onSort(col.sort!)}>
+                        <button
+                          type="button"
+                          className={`sort-btn${sorted ? " sorted" : ""}`}
+                          onClick={() => onSort(col.sort!)}
+                        >
                           {col.header}
                           {sorted ? (
-                            dir === "asc" ? <ArrowUp size={13} aria-hidden="true" /> : <ArrowDown size={13} aria-hidden="true" />
+                            dir === "asc" ? (
+                              <ArrowUp size={13} aria-hidden="true" />
+                            ) : (
+                              <ArrowDown size={13} aria-hidden="true" />
+                            )
                           ) : null}
                         </button>
                       ) : header.column.id === "actions" ? (
@@ -113,7 +121,8 @@ export function DataTable<T extends { id: number }>(props: Props<T>) {
               >
                 {row.getAllCells().map((cell) => {
                   const col = byId[cell.column.id] as Column<T> | undefined;
-                  const className = cell.column.id === "actions" ? "actions" : [col?.className, col?.align].filter(Boolean).join(" ");
+                  const className =
+                    cell.column.id === "actions" ? "actions" : [col?.className, col?.align].filter(Boolean).join(" ");
                   return (
                     <td key={cell.id} className={className || undefined}>
                       <table.FlexRender cell={cell} />
@@ -129,18 +138,31 @@ export function DataTable<T extends { id: number }>(props: Props<T>) {
       {total > 0 ? (
         <div className="pager">
           <span>
-            Showing <span className="mono">{first.toLocaleString("en-US")}</span>–<span className="mono">{last.toLocaleString("en-US")}</span> of{" "}
+            Showing <span className="mono">{first.toLocaleString("en-US")}</span>–
+            <span className="mono">{last.toLocaleString("en-US")}</span> of{" "}
             <span className="mono">{total.toLocaleString("en-US")}</span>
           </span>
           {pages > 1 ? (
             <span className="pages">
-              <Button variant="ghost" size="small" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="Previous page">
+              <Button
+                variant="ghost"
+                size="small"
+                disabled={page <= 1}
+                onClick={() => onPage(page - 1)}
+                aria-label="Previous page"
+              >
                 <ChevronLeft size={16} />
               </Button>
               <span>
                 Page {page} of {pages}
               </span>
-              <Button variant="ghost" size="small" disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label="Next page">
+              <Button
+                variant="ghost"
+                size="small"
+                disabled={page >= pages}
+                onClick={() => onPage(page + 1)}
+                aria-label="Next page"
+              >
                 <ChevronRight size={16} />
               </Button>
             </span>

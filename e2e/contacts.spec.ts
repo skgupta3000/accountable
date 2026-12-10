@@ -6,7 +6,11 @@ test("add a lead, a qualified contact and a customer; filter, search, sort and e
   for (const h of ["Name", "Organization", "Job title", "Email", "Phone", "Status"]) {
     await expect(page.getByRole("columnheader", { name: h })).toBeVisible();
   }
-  for (const [name, status] of [["Kit Lead", "Lead"], ["Kit Qualified", "Qualified"], ["Kit Customer", "Customer"]]) {
+  for (const [name, status] of [
+    ["Kit Lead", "Lead"],
+    ["Kit Qualified", "Qualified"],
+    ["Kit Customer", "Customer"],
+  ]) {
     await page.getByRole("button", { name: "New contact" }).click();
     const form = page.getByRole("dialog", { name: "New contact" });
     await form.getByLabel(/^Name/).fill(name);
@@ -18,7 +22,12 @@ test("add a lead, a qualified contact and a customer; filter, search, sort and e
 
   await search(page, "Search contacts", "kittiwake");
   expect(await firstColumn(page, "Contacts")).toEqual(["Kit Customer", "Kit Lead", "Kit Qualified"]);
-  for (const [tab, names] of [["Leads", ["Kit Lead"]], ["Qualified", ["Kit Qualified"]], ["Customers", ["Kit Customer"]], ["All", ["Kit Customer", "Kit Lead", "Kit Qualified"]]] as const) {
+  for (const [tab, names] of [
+    ["Leads", ["Kit Lead"]],
+    ["Qualified", ["Kit Qualified"]],
+    ["Customers", ["Kit Customer"]],
+    ["All", ["Kit Customer", "Kit Lead", "Kit Qualified"]],
+  ] as const) {
     await page.getByRole("tab", { name: tab }).click();
     await expect.poll(() => firstColumn(page, "Contacts")).toEqual(names);
   }
@@ -69,7 +78,9 @@ test("deleting a contact says what happens to linked records, then does it", asy
   await search(page, "Search contacts", "Jane Gannet");
   await rowMenu(page, "Jane Gannet", "Delete");
   const confirm = page.getByRole("dialog", { name: "Delete Jane Gannet?" });
-  await expect(confirm.getByText("1 deal will lose its main contact. 1 activity will be deleted. 1 activity stays on its deal.")).toBeVisible();
+  await expect(
+    confirm.getByText("1 deal will lose its main contact. 1 activity will be deleted. 1 activity stays on its deal."),
+  ).toBeVisible();
   await confirm.getByRole("button", { name: "Delete" }).click();
   await expect(page.getByRole("cell", { name: "Jane Gannet", exact: true })).toBeHidden();
 
@@ -82,14 +93,21 @@ test("deleting a contact says what happens to linked records, then does it", asy
 
 test("contact page shows their organization, deals and timeline", async ({ page, api }) => {
   const org = await api.org("Puffin Partners");
-  const jane = await api.contact(org, "Jane Puffin", { job_title: "CFO", email: "jane@puffin.test", status: "customer" });
+  const jane = await api.contact(org, "Jane Puffin", {
+    job_title: "CFO",
+    email: "jane@puffin.test",
+    status: "customer",
+  });
   await api.deal(org, "Puffin rollout", { contact_id: jane.id, stage: "proposal" });
   await api.activity({ contact_id: jane.id, type: "call", description: "Intro call with Jane" });
   await page.goto("/contacts");
   await search(page, "Search contacts", "Jane Puffin");
   await page.getByRole("cell", { name: "Jane Puffin", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Jane Puffin" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Puffin Partners" }).first()).toHaveAttribute("href", `/organizations/${org.id}`);
+  await expect(page.getByRole("link", { name: "Puffin Partners" }).first()).toHaveAttribute(
+    "href",
+    `/organizations/${org.id}`,
+  );
   await expect(page.getByRole("region", { name: "Deals" }).getByRole("link", { name: "Puffin rollout" })).toBeVisible();
   await expect(page.getByRole("list", { name: "Timeline" }).getByText("Intro call with Jane")).toBeVisible();
   await expect(page.getByRole("region", { name: "Details" })).toContainText("Customer");

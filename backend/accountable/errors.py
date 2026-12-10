@@ -38,9 +38,9 @@ def validation_message(errors: Sequence[Any]) -> str:
         return str(error.get("msg", "")).removeprefix("Value error, ")
     if kind == "literal_error" or kind == "enum":
         return f"{label} isn't one of the allowed values."
-    if kind.startswith("int") or kind.startswith("float"):
+    if kind.startswith(("int", "float")):
         return f"{label} must be a whole number."
-    if kind.startswith("date") or kind.startswith("datetime"):
+    if kind.startswith(("date", "datetime")):
         return f"{label} must be a valid date."
     if kind == "extra_forbidden":
         return f"{label} can't be changed here."
@@ -62,9 +62,9 @@ def conflict(message: str, **extra: Any) -> HTTPException:
 
 # ---------------------------------------------------------------- field cleaning for request models
 
-import re  # noqa: E402
+import re
 
-from pydantic import ValidationInfo  # noqa: E402
+from pydantic import ValidationInfo
 
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -97,5 +97,5 @@ def optional_email(value: str | None) -> str | None:
 
 
 def count_of(n: int, one: str, many: str) -> str:
-    """"1 deal", "2 deals"."""
+    """ "1 deal", "2 deals"."""
     return f"{n} {one if n == 1 else many}"

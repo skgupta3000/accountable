@@ -20,8 +20,16 @@ def test_every_crm_route_comes_through_the_one_crm_router():
     crm_only = FastAPI()
     crm_only.include_router(crm_router)
     crm_paths = paths(crm_only)
-    expected = {"/organizations", "/contacts", "/deals", "/activities", "/pipeline", "/dashboard",
-                "/deals/{deal_id}/move", "/contacts/options"}
+    expected = {
+        "/organizations",
+        "/contacts",
+        "/deals",
+        "/activities",
+        "/pipeline",
+        "/dashboard",
+        "/deals/{deal_id}/move",
+        "/contacts/options",
+    }
     assert expected <= crm_paths
     app_paths = paths(create_app(test_mode=False))
     assert {"/api" + p for p in crm_paths} <= app_paths
@@ -50,14 +58,23 @@ def test_validation_errors_are_plain_sentences(client, make):
         ("/api/organizations", {}, "Name is required."),
         ("/api/organizations", {"name": "   "}, "Name is required."),
         ("/api/contacts", {"name": "Jane"}, "Organization is required."),
-        ("/api/contacts", {"name": "Jane", "organization_id": org["id"], "email": "jane"},
-         "Enter a valid email address, like name@company.com."),
+        (
+            "/api/contacts",
+            {"name": "Jane", "organization_id": org["id"], "email": "jane"},
+            "Enter a valid email address, like name@company.com.",
+        ),
         ("/api/deals", {"name": "D", "organization_id": org["id"]}, "Value is required."),
         ("/api/deals", {"name": "D", "organization_id": org["id"], "value": -5}, "Value can't be negative."),
-        ("/api/deals", {"name": "D", "organization_id": org["id"], "value": 5, "probability": 120},
-         "Probability must be between 0 and 100."),
-        ("/api/deals", {"name": "D", "organization_id": org["id"], "value": 5, "stage": "maybe"},
-         "Stage isn't one of the allowed values."),
+        (
+            "/api/deals",
+            {"name": "D", "organization_id": org["id"], "value": 5, "probability": 120},
+            "Probability must be between 0 and 100.",
+        ),
+        (
+            "/api/deals",
+            {"name": "D", "organization_id": org["id"], "value": 5, "stage": "maybe"},
+            "Stage isn't one of the allowed values.",
+        ),
         ("/api/activities", {"type": "note"}, "Description is required."),
     ]
     for path, body, message in cases:

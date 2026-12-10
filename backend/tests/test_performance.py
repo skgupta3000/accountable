@@ -23,23 +23,26 @@ def test_full_size_data_is_there(full_client):
     assert full_client.get("/api/deals").json()["total"] == 2000
 
 
-@pytest.mark.parametrize("path", [
-    "/api/contacts",
-    "/api/contacts?q=patel",
-    "/api/contacts?q=logistics&sort=organization&dir=desc",
-    "/api/contacts?status=customer&sort=email",
-    "/api/contacts?sort=name&page=60",
-    "/api/deals",
-    "/api/deals?q=scanners",
-    "/api/deals?q=nguyen&sort=contact",
-    "/api/deals?sort=expected&dir=desc",
-    "/api/deals?late=true&sort=close_date",
-    "/api/organizations",
-    "/api/organizations?sort=contacts&dir=desc",
-    "/api/organizations?q=health&sort=deals",
-    "/api/activities?q=pricing",
-    "/api/contacts/options?prefer_organization_id=5",
-])
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/contacts",
+        "/api/contacts?q=patel",
+        "/api/contacts?q=logistics&sort=organization&dir=desc",
+        "/api/contacts?status=customer&sort=email",
+        "/api/contacts?sort=name&page=60",
+        "/api/deals",
+        "/api/deals?q=scanners",
+        "/api/deals?q=nguyen&sort=contact",
+        "/api/deals?sort=expected&dir=desc",
+        "/api/deals?late=true&sort=close_date",
+        "/api/organizations",
+        "/api/organizations?sort=contacts&dir=desc",
+        "/api/organizations?q=health&sort=deals",
+        "/api/activities?q=pricing",
+        "/api/contacts/options?prefer_organization_id=5",
+    ],
+)
 def test_list_search_and_sort_under_300_ms(full_client, path):
     assert timed(full_client, path) < LIMIT_MS
 

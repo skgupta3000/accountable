@@ -45,7 +45,10 @@ export function DealsPage() {
               className="tab"
               aria-selected={filter === tab.id}
               onClick={() =>
-                setFilters({ late: tab.id === "late" ? "true" : null, stage: tab.id && tab.id !== "late" ? tab.id : null })
+                setFilters({
+                  late: tab.id === "late" ? "true" : null,
+                  stage: tab.id && tab.id !== "late" ? tab.id : null,
+                })
               }
             >
               {tab.label}
@@ -83,7 +86,13 @@ export function DealsPage() {
         deal={editing && editing !== "new" ? editing : undefined}
       />
       {deleting ? (
-        <ConfirmDelete kind="deal" id={deleting.id} name={deleting.name} open onOpenChange={(open) => !open && setDeleting(null)} />
+        <ConfirmDelete
+          kind="deal"
+          id={deleting.id}
+          name={deleting.name}
+          open
+          onOpenChange={(open) => !open && setDeleting(null)}
+        />
       ) : null}
     </>
   );

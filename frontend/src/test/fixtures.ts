@@ -1,7 +1,27 @@
 // Small data sets the form tests share.
 export const ORGS = [
-  { id: 1, name: "Acme", website: null, industry: null, notes: null, contact_count: 2, deal_count: 2, created_at: "", updated_at: "" },
-  { id: 2, name: "Bluebird", website: null, industry: null, notes: null, contact_count: 1, deal_count: 0, created_at: "", updated_at: "" },
+  {
+    id: 1,
+    name: "Acme",
+    website: null,
+    industry: null,
+    notes: null,
+    contact_count: 2,
+    deal_count: 2,
+    created_at: "",
+    updated_at: "",
+  },
+  {
+    id: 2,
+    name: "Bluebird",
+    website: null,
+    industry: null,
+    notes: null,
+    contact_count: 1,
+    deal_count: 0,
+    created_at: "",
+    updated_at: "",
+  },
 ];
 export const PEOPLE = [
   { id: 11, name: "Jane Doe", job_title: "CFO", organization_id: 1, organization_name: "Acme" },
@@ -16,6 +36,7 @@ export function contactOptions(_body: unknown, url: URL) {
   const prefer = Number(url.searchParams.get("prefer_organization_id")) || null;
   const q = (url.searchParams.get("q") ?? "").toLowerCase();
   return PEOPLE.filter((p) => (!only || p.organization_id === only) && p.name.toLowerCase().includes(q)).sort(
-    (a, b) => Number(b.organization_id === prefer) - Number(a.organization_id === prefer) || a.name.localeCompare(b.name),
+    (a, b) =>
+      Number(b.organization_id === prefer) - Number(a.organization_id === prefer) || a.name.localeCompare(b.name),
   );
 }

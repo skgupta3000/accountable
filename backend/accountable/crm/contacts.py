@@ -34,10 +34,19 @@ class ContactIn(BaseModel):
     _optional = field_validator("phone", "job_title")(optional_text)
 
 
-class ContactPatch(ContactIn):
+class ContactPatch(BaseModel):
+    """The same fields, each optional: only the ones sent change, and the required ones can't be cleared."""
+
     name: str | None = None
     organization_id: int | None = None
+    email: str | None = None
+    phone: str | None = None
+    job_title: str | None = None
     status: Status | None = None
+
+    _name = field_validator("name")(required_text)
+    _email = field_validator("email")(optional_email)
+    _optional = field_validator("phone", "job_title")(optional_text)
 
     @field_validator("organization_id", "status")
     @classmethod
@@ -64,36 +73,53 @@ SORTS = {
 }
 
 
-def list_contacts(conn: Connection, params: ListParams, *, status: str | None = None,
-                  organization_id: int | None = None) -> dict:
+def list_contacts(
+    conn: Connection, params: ListParams, *, status: str | None = None, organization_id: int | None = None
+) -> dict:
     query = ROW
     if status:
         query = query.where(contacts.c.status == status)
     if organization_id:
         query = query.where(contacts.c.organization_id == organization_id)
     return list_page(
-        conn, query,
+        conn,
+        query,
         search=[contacts.c.name, contacts.c.email, contacts.c.phone, contacts.c.job_title, organizations.c.name],
-        sorts=SORTS, default_sort="name", tiebreak=contacts.c.id, **params.as_kwargs(),
+        sorts=SORTS,
+        default_sort="name",
+        tiebreak=contacts.c.id,
+        **params.as_kwargs(),
     )
 
 
-def options(conn: Connection, *, organization_id: int | None = None, prefer_organization_id: int | None = None,
-            q: str | None = None, limit: int = 50) -> list[dict]:
+def options(
+    conn: Connection,
+    *,
+    organization_id: int | None = None,
+    prefer_organization_id: int | None = None,
+    q: str | None = None,
+    limit: int = 50,
+) -> list[dict]:
     """A short list for pickers (R-API-08).
 
     `organization_id` keeps only that organization's contacts (the deal form).
     `prefer_organization_id` lists that organization's contacts first (the activity form, Concern 11).
     """
-    query = select(contacts.c.id, contacts.c.name, contacts.c.job_title, contacts.c.organization_id,
-                   organizations.c.name.label("organization_name")).join(
-        organizations, organizations.c.id == contacts.c.organization_id)
+    query = select(
+        contacts.c.id,
+        contacts.c.name,
+        contacts.c.job_title,
+        contacts.c.organization_id,
+        organizations.c.name.label("organization_name"),
+    ).join(organizations, organizations.c.id == contacts.c.organization_id)
     if organization_id:
         query = query.where(contacts.c.organization_id == organization_id)
     if q and q.strip():
         term = q.strip().lower()
-        query = query.where(func.lower(contacts.c.name).contains(term, autoescape=True)
-                            | func.lower(organizations.c.name).contains(term, autoescape=True))
+        query = query.where(
+            func.lower(contacts.c.name).contains(term, autoescape=True)
+            | func.lower(organizations.c.name).contains(term, autoescape=True)
+        )
     order = [func.lower(contacts.c.name), contacts.c.id]
     if prefer_organization_id:
         order.insert(0, case((contacts.c.organization_id == prefer_organization_id, 0), else_=1))
@@ -114,8 +140,10 @@ def get_contact(conn: Connection, contact_id: int) -> dict:
     contact = get_row(conn, contact_id)
     contact["organization"] = {"id": contact["organization_id"], "name": contact["organization_name"]}
     contact["deals"] = deals_module.deal_rows(
-        conn, deals_module.DEAL_ROW.where(deals.c.contact_id == contact_id)
-        .order_by(deals.c.created_at.desc(), deals.c.id.desc())
+        conn,
+        deals_module.DEAL_ROW.where(deals.c.contact_id == contact_id).order_by(
+            deals.c.created_at.desc(), deals.c.id.desc()
+        ),
     )
     contact["timeline"] = timeline(conn, contact_id=contact_id)
     return contact
@@ -128,7 +156,7 @@ def check_organization(conn: Connection, organization_id: int) -> None:
 
 def create_contact(conn: Connection, body: ContactIn) -> dict:
     check_organization(conn, body.organization_id)
-    new_id = conn.execute(insert(contacts).values(**body.model_dump())).inserted_primary_key[0]
+    new_id = conn.execute(insert(contacts).values(**body.model_dump()).returning(contacts.c.id)).scalar_one()
     return get_row(conn, new_id)
 
 
@@ -140,7 +168,8 @@ def update_contact(conn: Connection, contact_id: int, body: ContactPatch) -> dic
         check_organization(conn, new_org)
         # R-RULE-11 / Concern 6: deals at another organization lose them as main contact.
         conn.execute(
-            update(deals).where(deals.c.contact_id == contact_id, deals.c.organization_id != new_org)
+            update(deals)
+            .where(deals.c.contact_id == contact_id, deals.c.organization_id != new_org)
             .values(contact_id=None)
         )
     if values:
@@ -150,7 +179,7 @@ def update_contact(conn: Connection, contact_id: int, body: ContactPatch) -> dic
 
 def delete_impact(conn: Connection, contact_id: int) -> dict:
     get_row(conn, contact_id)
-    count = lambda cond: conn.execute(select(func.count()).select_from(cond[0]).where(cond[1])).scalar_one()  # noqa: E731
+    count = lambda cond: conn.execute(select(func.count()).select_from(cond[0]).where(cond[1])).scalar_one()
     losing = count((deals, deals.c.contact_id == contact_id))
     deleted = count((activities, and_(activities.c.contact_id == contact_id, activities.c.deal_id.is_(None))))
     staying = count((activities, and_(activities.c.contact_id == contact_id, activities.c.deal_id.is_not(None))))
@@ -160,8 +189,9 @@ def delete_impact(conn: Connection, contact_id: int) -> dict:
     if deleted:
         parts.append(f"{count_of(deleted, 'activity', 'activities')} will be deleted.")
     if staying:
-        parts.append(f"{count_of(staying, 'activity stays', 'activities stay')} on "
-                     f"{'its' if staying == 1 else 'their'} deal.")
+        parts.append(
+            f"{count_of(staying, 'activity stays', 'activities stay')} on {'its' if staying == 1 else 'their'} deal."
+        )
     return {
         "can_delete": True,
         "message": " ".join(parts) or "Nothing else is affected.",
@@ -205,8 +235,9 @@ def options_route(
     limit: int = Query(50, ge=1, le=200),
 ) -> list[dict]:
     with transaction(engine) as conn:
-        return options(conn, organization_id=organization_id, prefer_organization_id=prefer_organization_id, q=q,
-                       limit=limit)
+        return options(
+            conn, organization_id=organization_id, prefer_organization_id=prefer_organization_id, q=q, limit=limit
+        )
 
 
 @router.post("", status_code=201)

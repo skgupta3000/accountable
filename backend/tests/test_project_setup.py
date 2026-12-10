@@ -13,17 +13,18 @@ def load(path: str) -> dict:
 def test_root_package_has_scripts_and_workspace():
     pkg = load("package.json")
     assert pkg["workspaces"] == ["frontend"]
-    for script in ("dev", "test", "seed"):
+    for script in ("dev", "test", "seed", "check", "check:quick", "format"):
         assert script in pkg["scripts"], script
     assert "concurrently" in pkg["scripts"]["dev"]
     assert "uvicorn" in pkg["scripts"]["dev"]
     assert "accountable.seed" in pkg["scripts"]["seed"]
+    assert "--quick" in pkg["scripts"]["check:quick"]
     assert "@playwright/test" in pkg["devDependencies"]
 
 
 def test_npm_test_runs_all_three_suites_in_order():
-    runner = (ROOT / "scripts" / "test.mjs").read_text(encoding="utf-8")
-    positions = [runner.index(s) for s in ("pytest", "--workspace frontend", "playwright test")]
+    steps = (ROOT / "scripts" / "steps.mjs").read_text(encoding="utf-8")
+    positions = [steps.index(s) for s in ("pytest", "--workspace frontend", "playwright test")]
     assert positions == sorted(positions)
 
 
@@ -33,8 +34,15 @@ def test_layout_is_grouped_by_business_area():
         assert (backend / name).is_file(), name
     crm = backend / "crm"
     for name in (
-        "__init__.py", "tables.py", "stages.py", "organizations.py", "contacts.py",
-        "deals.py", "activities.py", "pipeline.py", "dashboard.py",
+        "__init__.py",
+        "tables.py",
+        "stages.py",
+        "organizations.py",
+        "contacts.py",
+        "deals.py",
+        "activities.py",
+        "pipeline.py",
+        "dashboard.py",
     ):
         assert (crm / name).is_file(), name
     src = ROOT / "frontend" / "src"
@@ -57,10 +65,21 @@ def test_frontend_uses_vite_react_and_proxies_api():
 def test_frontend_has_the_chosen_libraries_and_bundled_fonts():
     deps = load("frontend/package.json")["dependencies"]
     for name in (
-        "react-router", "@tanstack/react-query", "@tanstack/react-table", "@dnd-kit/core",
-        "@dnd-kit/sortable", "recharts", "react-hook-form", "zod", "@radix-ui/react-dialog",
-        "@radix-ui/react-dropdown-menu", "date-fns", "lucide-react",
-        "@fontsource/instrument-sans", "@fontsource/instrument-serif", "@fontsource/jetbrains-mono",
+        "react-router",
+        "@tanstack/react-query",
+        "@tanstack/react-table",
+        "@dnd-kit/core",
+        "@dnd-kit/sortable",
+        "recharts",
+        "react-hook-form",
+        "zod",
+        "@radix-ui/react-dialog",
+        "@radix-ui/react-dropdown-menu",
+        "date-fns",
+        "lucide-react",
+        "@fontsource/instrument-sans",
+        "@fontsource/instrument-serif",
+        "@fontsource/jetbrains-mono",
     ):
         assert name in deps, name
 

@@ -26,8 +26,9 @@ def edit(client, deal, **body):
     return response.json()
 
 
-@pytest.mark.parametrize("stage, probability", [("qualified", 25), ("proposal", 50), ("negotiation", 75),
-                                                ("won", 100), ("lost", 0)])
+@pytest.mark.parametrize(
+    "stage, probability", [("qualified", 25), ("proposal", 50), ("negotiation", 75), ("won", 100), ("lost", 0)]
+)
 def test_new_stage_sets_usual_probability(client, deal, stage, probability):
     assert move(client, deal, stage)["probability"] == probability
 

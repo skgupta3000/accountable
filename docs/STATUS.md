@@ -60,6 +60,9 @@ The MVP is built. All nine phases of `docs/changes/mvp/plan.md` are done and `np
 
 - **Docs reorganized for future changes** (done, branch `harness`, no code changed): the MVP's `intent.md` and `plan.md` moved to `docs/changes/mvp/`. `docs/spec.md` now describes the whole product as it stands, with the problem statement from the intent, and is the authority; the "concerns" are now design decisions (same IDs), the build order is gone, and it catches up with what was built: native selects for pickers, the Deals stage/Late tabs, contact-picker options, the test-only reset endpoint (new `R-API-19`), dashboard lists showing 6 at a time, pipeline search and keyboard keys. `AGENTS.md` says to read the spec first and only the current branch's change folder. `docs/REVIEW.md` flags code the spec doesn't describe. `AGENTS.md` also points to the coding standards in `docs/STANDARDS.md`, and `docs/REVIEW.md` checks changes against them.
 
+- **Code checks** (done, branch `harness`): `npm run check` runs gitleaks, Prettier, ESLint (recommended TypeScript, React Hooks and accessibility rules), tsc, ruff format, ruff check, ty, and then `npm test`. Each function is held to a cyclomatic complexity of 15 (ESLint `complexity`, ruff `C901`), and each unit test suite fails below 80% coverage. `npm run check:quick` skips the end-to-end tests, and `npm run format` fixes the formatting. No rule was weakened. Code was fixed and split where the checks found problems, and new page tests (dashboard, organization, contact and deal pages, timeline) bring frontend coverage over 80%. gitleaks allows only the git-ignored `.env`, plus `.venv`'s third-party packages on Windows, where gitleaks doesn't skip them on its own.
+  - Windows: Smart App Control blocked uv's `.venv` launcher and its Python build's `_sqlite3`. Rebuilding with `uv venv --clear && uv sync` and `uv python install --reinstall 3.12` fixed it.
+
 ## Left over
 
 - Nothing from the plan. Possible next steps, none started: sign-in and several users (the open question in `docs/changes/mvp/intent.md`), and splitting the frontend bundle (Vite warns it is over 500 kB; it loads locally, so it doesn't matter yet).
@@ -84,4 +87,5 @@ npm run dev        # starts the backend (port 8000) and the frontend (port 5173)
 Then open http://localhost:5173. The first start creates the database at `backend/data/accountable.db` and fills it with sample data.
 
 - `npm run seed` resets the database to the sample data.
+- `npm run check` runs every code check and then `npm test`. `npm run check:quick` skips the end-to-end tests, and `npm run format` fixes the formatting. The secret scan needs gitleaks (Mac: `brew install gitleaks`, Windows: `winget install -e --id Gitleaks.Gitleaks`).
 - `npm test` runs the backend tests (pytest), the frontend tests (Vitest) and the end-to-end tests (Playwright, in Chrome). The tests use their own database and ports (8100, 5180, 5181), so your data is never touched and they run even while `npm run dev` is open. A full run takes about 2 minutes.

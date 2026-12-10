@@ -8,13 +8,22 @@ import { ActivityForm, type ActivityContext } from "./ActivityForm";
 function setup(context: ActivityContext) {
   const calls = mockApi({
     "GET /api/contacts/options": contactOptions,
-    "GET /api/deals": () => ({ items: [{ id: 31, name: "Renewal" }, { id: 32, name: "Upgrade" }], total: 2, page: 1, page_size: 200 }),
+    "GET /api/deals": () => ({
+      items: [
+        { id: 31, name: "Renewal" },
+        { id: 32, name: "Upgrade" },
+      ],
+      total: 2,
+      page: 1,
+      page_size: 200,
+    }),
     "POST /api/activities": (body) => ({ id: 1, ...(body as object) }),
   });
   renderWithApp(<ActivityForm open onOpenChange={() => {}} context={context} />);
   return { calls, user: userEvent.setup() };
 }
-const sent = (calls: ReturnType<typeof mockApi>) => calls.find((c) => c.method === "POST")?.body as Record<string, unknown>;
+const sent = (calls: ReturnType<typeof mockApi>) =>
+  calls.find((c) => c.method === "POST")?.body as Record<string, unknown>;
 
 describe("ActivityForm", () => {
   it("needs a contact or a deal", async () => {
@@ -40,7 +49,13 @@ describe("ActivityForm", () => {
     await user.type(screen.getByLabelText(/^What was said/), "Talked about rollout");
     await user.click(screen.getByRole("button", { name: "Log activity" }));
     await waitFor(() => expect(sent(calls)).toBeTruthy());
-    expect(sent(calls)).toMatchObject({ type: "call", description: "Talked about rollout", contact_id: 11, deal_id: null, follow_up_date: null });
+    expect(sent(calls)).toMatchObject({
+      type: "call",
+      description: "Talked about rollout",
+      contact_id: 11,
+      deal_id: null,
+      follow_up_date: null,
+    });
     expect(String(sent(calls).occurred_at)).toMatch(/Z$/);
   });
 
@@ -58,8 +73,14 @@ describe("ActivityForm", () => {
     await waitFor(() => expect(screen.getByLabelText("Deal")).toHaveValue("31"));
     const picker = screen.getByLabelText("Contact");
     const first = await within(picker).findByRole("group", { name: "At Bluebird" });
-    expect(within(first).getAllByRole("option").map((o) => o.textContent)).toEqual(["Amy Chen"]);
-    const groups = within(picker).getAllByRole("group").map((g) => g.getAttribute("label"));
+    expect(
+      within(first)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["Amy Chen"]);
+    const groups = within(picker)
+      .getAllByRole("group")
+      .map((g) => g.getAttribute("label"));
     expect(groups).toEqual(["At Bluebird", "Other organizations"]);
     expect(calls.some((c) => c.url.includes("prefer_organization_id=2"))).toBe(true);
     // A contact at another organization can still be picked (Concern 11).

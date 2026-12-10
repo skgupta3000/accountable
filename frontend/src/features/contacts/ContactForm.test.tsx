@@ -5,8 +5,22 @@ import { orgList } from "../../test/fixtures";
 import { mockApi, renderWithApp } from "../../test/render";
 import { ContactForm } from "./ContactForm";
 
-const JANE = { id: 5, name: "Jane Doe", organization_id: 1, job_title: "CFO", email: "jane@acme.test", phone: null, status: "customer" as const };
-const deal = (id: number, name: string, contact_id: number | null) => ({ id, name, contact_id, organization_id: 1, stage: "new" });
+const JANE = {
+  id: 5,
+  name: "Jane Doe",
+  organization_id: 1,
+  job_title: "CFO",
+  email: "jane@acme.test",
+  phone: null,
+  status: "customer" as const,
+};
+const deal = (id: number, name: string, contact_id: number | null) => ({
+  id,
+  name,
+  contact_id,
+  organization_id: 1,
+  stage: "new",
+});
 
 function setup(props: Partial<Parameters<typeof ContactForm>[0]> = {}) {
   const calls = mockApi({
@@ -18,7 +32,8 @@ function setup(props: Partial<Parameters<typeof ContactForm>[0]> = {}) {
   renderWithApp(<ContactForm open onOpenChange={() => {}} {...props} />);
   return { calls, user: userEvent.setup() };
 }
-const sent = (calls: ReturnType<typeof mockApi>) => calls.find((c) => c.method !== "GET")?.body as Record<string, unknown>;
+const sent = (calls: ReturnType<typeof mockApi>) =>
+  calls.find((c) => c.method !== "GET")?.body as Record<string, unknown>;
 
 describe("ContactForm", () => {
   it("needs a name and an organization", async () => {
@@ -40,7 +55,14 @@ describe("ContactForm", () => {
     await user.clear(screen.getByLabelText("Email"));
     await user.click(screen.getByRole("button", { name: "Add contact" }));
     await waitFor(() => expect(sent(calls)).toBeTruthy());
-    expect(sent(calls)).toEqual({ name: "Sam Lee", organization_id: 1, job_title: null, email: null, phone: null, status: "lead" });
+    expect(sent(calls)).toEqual({
+      name: "Sam Lee",
+      organization_id: 1,
+      job_title: null,
+      email: null,
+      phone: null,
+      status: "lead",
+    });
   });
 
   it("starts with the status of the tab it was opened from", () => {

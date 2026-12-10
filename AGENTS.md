@@ -14,9 +14,18 @@ When a change alters what the product does, update `docs/spec.md` in the same ch
 
 Update `docs/STATUS.md` when you finish a piece of work
 
+## Checks
+
+Run `npm run check` from the repo root before you call a piece of work done, and fix anything that fails. Don't weaken a rule to make it pass. If a rule doesn't suit the project, ask first.
+
+- It runs gitleaks (secrets), Prettier and ESLint (frontend), ruff format and ruff check (backend), tsc and ty (types), then `npm test`. Each function is held to a cyclomatic complexity of 15, and each unit test suite to 80% coverage.
+- `npm run check:quick` runs the same without the end-to-end tests, for quick feedback while you work.
+- `npm run format` fixes the formatting.
+- Like `npm test`, it runs every step even when one fails, ends with a summary, exits with 1 if anything failed, and saves its output to `test-results/last-check.txt`.
+
 ## Testing
 
-Run `npm test` from the repo root before you call a piece of work done, and fix anything that fails.
+`npm test` runs just the test suites.
 
 - It runs every suite, even when one fails: backend unit tests (pytest, `backend/tests/`), frontend unit tests (Vitest, `frontend/src/**/*.test.ts(x)`) and end-to-end tests (Playwright in Chrome, `e2e/`).
 - It ends with a summary per suite and exits with 1 if any test failed, so a non-zero exit always means something is broken.

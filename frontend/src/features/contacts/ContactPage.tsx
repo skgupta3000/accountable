@@ -57,7 +57,13 @@ export function ContactPage() {
               <dt>Job title</dt>
               <dd>{contact.job_title ?? <span className="muted">Not set</span>}</dd>
               <dt>Email</dt>
-              <dd>{contact.email ? <a href={`mailto:${contact.email}`}>{contact.email}</a> : <span className="muted">Not set</span>}</dd>
+              <dd>
+                {contact.email ? (
+                  <a href={`mailto:${contact.email}`}>{contact.email}</a>
+                ) : (
+                  <span className="muted">Not set</span>
+                )}
+              </dd>
               <dt>Phone</dt>
               <dd className="mono">{contact.phone ?? <span className="muted">Not set</span>}</dd>
             </dl>
@@ -100,9 +106,21 @@ export function ContactPage() {
         </div>
       </div>
       <ContactForm open={dialog === "edit"} onOpenChange={close} contact={contact} />
-      <DealForm open={dialog === "deal"} onOpenChange={close} organizationId={contact.organization_id} contactId={contact.id} />
+      <DealForm
+        open={dialog === "deal"}
+        onOpenChange={close}
+        organizationId={contact.organization_id}
+        contactId={contact.id}
+      />
       {dialog === "delete" ? (
-        <ConfirmDelete kind="contact" id={contact.id} name={contact.name} open onOpenChange={close} onDeleted={() => navigate("/contacts")} />
+        <ConfirmDelete
+          kind="contact"
+          id={contact.id}
+          name={contact.name}
+          open
+          onOpenChange={close}
+          onDeleted={() => navigate("/contacts")}
+        />
       ) : null}
     </>
   );

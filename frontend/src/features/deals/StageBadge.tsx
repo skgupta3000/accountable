@@ -5,7 +5,12 @@ import { stageInfo } from "./stages";
 
 export function StageBadge({ stage }: { stage: Stage }) {
   const info = stageInfo(stage);
-  if (stage === "won") return <Badge color="#fff" background={info.color}>{info.label}</Badge>;
+  if (stage === "won")
+    return (
+      <Badge color="#fff" background={info.color}>
+        {info.label}
+      </Badge>
+    );
   return (
     <Badge color={info.text} background={info.tint} dot={info.color}>
       {info.label}

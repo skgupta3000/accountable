@@ -15,7 +15,9 @@ describe("ConfirmDelete", () => {
     });
     const onDeleted = vi.fn();
     const onOpenChange = vi.fn();
-    renderWithApp(<ConfirmDelete kind="contact" id={7} name="Jane Doe" open onOpenChange={onOpenChange} onDeleted={onDeleted} />);
+    renderWithApp(
+      <ConfirmDelete kind="contact" id={7} name="Jane Doe" open onOpenChange={onOpenChange} onDeleted={onDeleted} />,
+    );
     expect(screen.getByRole("dialog", { name: "Delete Jane Doe?" })).toBeInTheDocument();
     expect(await screen.findByText(/2 deals will lose their main contact/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
@@ -45,7 +47,8 @@ describe("ConfirmDelete", () => {
   it("shows the server's message if the delete fails", async () => {
     mockApi({
       "GET /api/deals/4/delete-impact": () => ({ can_delete: true, message: "Nothing else is affected." }),
-      "DELETE /api/deals/4": () => new Response(JSON.stringify({ detail: "That deal doesn't exist. It may have been deleted." }), { status: 404 }),
+      "DELETE /api/deals/4": () =>
+        new Response(JSON.stringify({ detail: "That deal doesn't exist. It may have been deleted." }), { status: 404 }),
     });
     renderWithApp(<ConfirmDelete kind="deal" id={4} name="Renewal" open onOpenChange={() => {}} />);
     await userEvent.click(await screen.findByRole("button", { name: "Delete" }));

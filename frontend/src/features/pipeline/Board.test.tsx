@@ -11,21 +11,39 @@ import { useMoveDeal } from "./useMoveDeal";
 const TODAY = "2026-12-02";
 const deal = (id: number, stage: Stage, value: number, probability: number, extra: Partial<Deal> = {}) =>
   ({
-    id, name: `Deal ${id}`, organization_id: 1, organization_name: "Acme", contact_id: null, contact_name: null,
-    stage, value, probability, expected: Math.round((value * probability) / 100), close_date: "2027-01-10",
-    is_late: false, position: id, ...extra,
+    id,
+    name: `Deal ${id}`,
+    organization_id: 1,
+    organization_name: "Acme",
+    contact_id: null,
+    contact_name: null,
+    stage,
+    value,
+    probability,
+    expected: Math.round((value * probability) / 100),
+    close_date: "2027-01-10",
+    is_late: false,
+    position: id,
+    ...extra,
   }) as unknown as Deal;
 
 function boardOf(deals: Deal[]): Board {
   const empty: Board = {
     columns: (["new", "qualified", "proposal", "negotiation", "won", "lost"] as Stage[]).map((stage) => ({
-      stage, count: 0, value: 0, expected: 0, deals: [],
+      stage,
+      count: 0,
+      value: 0,
+      expected: 0,
+      deals: [],
     })),
     totals: { count: 0, value: 0, expected: 0, late: 0 },
     closed_since: "2026-11-03",
   };
   // Build the figures the same way the server does, by moving every deal into place.
-  const start: Board = { ...empty, columns: empty.columns.map((c) => ({ ...c, deals: c.stage === "new" ? deals : [] })) };
+  const start: Board = {
+    ...empty,
+    columns: empty.columns.map((c) => ({ ...c, deals: c.stage === "new" ? deals : [] })),
+  };
   return deals.reduce((b, d) => applyMove(b, d.id, d.stage, 999, TODAY), start);
 }
 
@@ -79,7 +97,11 @@ describe("moving a card on the board", () => {
     expect(figure("Proposal", "expected")).toBe("$15,000 expected"); // 50% of both
     expect(screen.getByTestId("open-value")).toHaveTextContent("$35,000");
     expect(screen.getByTestId("open-expected")).toHaveTextContent("$15,500");
-    expect(within(column("Proposal")).getAllByText(/^Deal/).map((n) => n.textContent)).toEqual(["Deal 1", "Deal 3"]);
+    expect(
+      within(column("Proposal"))
+        .getAllByText(/^Deal/)
+        .map((n) => n.textContent),
+    ).toEqual(["Deal 1", "Deal 3"]);
 
     act(release);
     await waitFor(() => expect(figure("Proposal", "count")).toBe("2 deals"));
@@ -88,13 +110,16 @@ describe("moving a card on the board", () => {
 
   it("puts the card back and says why if the server refuses", async () => {
     const { release } = setup(
-      () => new Response(JSON.stringify({ detail: "That deal doesn't exist. It may have been deleted." }), { status: 404 }),
+      () =>
+        new Response(JSON.stringify({ detail: "That deal doesn't exist. It may have been deleted." }), { status: 404 }),
     );
     await screen.findByText("Deal 1");
     await userEvent.click(screen.getByRole("button", { name: "Move deal 1" }));
     await waitFor(() => expect(figure("Proposal", "count")).toBe("2 deals"));
     act(release);
-    expect(await screen.findByText("The deal wasn't moved. That deal doesn't exist. It may have been deleted.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("The deal wasn't moved. That deal doesn't exist. It may have been deleted."),
+    ).toBeInTheDocument();
     expect(figure("Proposal", "count")).toBe("1 deal");
     expect(figure("New", "count")).toBe("2 deals");
     expect(screen.getByTestId("open-value")).toHaveTextContent("$35,000");

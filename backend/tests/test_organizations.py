@@ -11,9 +11,15 @@ def test_create_needs_only_a_name(client):
 
 
 def test_optional_fields_are_kept_and_blanks_become_empty(client):
-    org = client.post("/api/organizations", json={
-        "name": "Acme", "website": "https://acme.test", "industry": "Software", "notes": "  ",
-    }).json()
+    org = client.post(
+        "/api/organizations",
+        json={
+            "name": "Acme",
+            "website": "https://acme.test",
+            "industry": "Software",
+            "notes": "  ",
+        },
+    ).json()
     assert org["website"] == "https://acme.test" and org["industry"] == "Software" and org["notes"] is None
 
 

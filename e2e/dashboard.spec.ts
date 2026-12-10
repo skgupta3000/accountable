@@ -1,11 +1,12 @@
 import type { Page } from "@playwright/test";
+import type { Dashboard } from "../frontend/src/features/dashboard/api";
 import { expect, test, today } from "./fixtures";
 
 const money = (cents: number) => `$${Math.round(cents / 100).toLocaleString("en-US")}`;
 const kpi = (page: Page, id: string) => page.getByTestId(`kpi-${id}`).locator(".value");
 
 test("header, tiles, charts and panels are there, with figures matching the API", async ({ page, api }) => {
-  const data = await api.get("/dashboard");
+  const data = await api.get<Dashboard>("/dashboard");
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
   await expect(page.locator(".greeting")).toHaveText(/^Good (morning|afternoon|evening)\.$/);
@@ -29,17 +30,23 @@ test("header, tiles, charts and panels are there, with figures matching the API"
 
   const bars = page.getByRole("figure", { name: "Deals won per month" });
   await expect(bars.locator(".recharts-bar-rectangle")).toHaveCount(12);
-  await expect(bars.locator("tbody tr td:nth-child(2)")).toHaveText(data.monthly.map((m: { won_count: number }) => String(m.won_count)));
+  await expect(bars.locator("tbody tr td:nth-child(2)")).toHaveText(
+    data.monthly.map((m: { won_count: number }) => String(m.won_count)),
+  );
 
   const funnel = page.getByRole("region", { name: "Sales funnel" });
   await expect(funnel.locator(".funnel-row")).toHaveCount(5);
   for (const s of data.funnel.stages) {
     await expect(funnel.locator(`[data-stage="${s.stage}"]`)).toContainText(`${s.count} deal`);
   }
-  await expect(funnel).toContainText(`${Math.round(data.funnel.won_share * 100)}% of the value that entered the funnel was won.`);
+  await expect(funnel).toContainText(
+    `${Math.round(data.funnel.won_share * 100)}% of the value that entered the funnel was won.`,
+  );
 
   const open = page.getByRole("region", { name: "Open pipeline" });
-  await expect(open.locator(".segments > div")).toHaveCount(data.pipeline.stages.filter((s: { value: number }) => s.value > 0).length);
+  await expect(open.locator(".segments > div")).toHaveCount(
+    data.pipeline.stages.filter((s: { value: number }) => s.value > 0).length,
+  );
   await expect(open.locator("tbody tr")).toHaveCount(4);
   await expect(open.locator("tbody tr").first()).toContainText(money(data.pipeline.stages[0].value));
 
@@ -50,13 +57,15 @@ test("header, tiles, charts and panels are there, with figures matching the API"
     await page.getByRole("button", { name: `Show ${data.recent_activity.length - 6} more` }).click();
     await expect(recent).toHaveCount(data.recent_activity.length);
   }
-  await expect(page.getByRole("list", { name: "Recent activity" }).locator("li").first()).toContainText(data.recent_activity[0].description);
+  await expect(page.getByRole("list", { name: "Recent activity" }).locator("li").first()).toContainText(
+    data.recent_activity[0].description,
+  );
 });
 
 test("winning a deal changes the dashboard", async ({ page, api }) => {
   const org = await api.org("Redshank Retail");
   const deal = await api.deal(org, "Redshank tills", { value: 777_700, stage: "negotiation" });
-  const before = await api.get("/dashboard");
+  const before = await api.get<Dashboard>("/dashboard");
   await page.goto("/");
   await expect(kpi(page, "won")).toHaveText(money(before.kpis.won_this_month));
 
@@ -71,8 +80,12 @@ test("winning a deal changes the dashboard", async ({ page, api }) => {
   await expect(kpi(page, "won")).toHaveText(money(before.kpis.won_this_month + 777_700));
   await expect(kpi(page, "open")).toHaveText(money(before.kpis.open_value - 777_700));
   const bars = page.getByRole("figure", { name: "Deals won per month" });
-  await expect(bars.locator("tbody tr td:nth-child(2)").last()).toHaveText(String(before.monthly.at(-1).won_count + 1));
-  await expect(page.getByRole("list", { name: "Recent activity" }).locator("li").first()).toContainText("Moved from Negotiation to Won");
+  await expect(bars.locator("tbody tr td:nth-child(2)").last()).toHaveText(
+    String(before.monthly.at(-1)!.won_count + 1),
+  );
+  await expect(page.getByRole("list", { name: "Recent activity" }).locator("li").first()).toContainText(
+    "Moved from Negotiation to Won",
+  );
 });
 
 test("follow-ups: overdue first, new ones appear, done ones go", async ({ page, api }) => {
@@ -114,7 +127,12 @@ test("follow-ups: overdue first, new ones appear, done ones go", async ({ page, 
 test("recent activity shows the latest entries, newest first, with links", async ({ page, api }) => {
   const org = await api.org("Turnstone Travel");
   const deal = await api.deal(org, "Turnstone booking site");
-  await api.activity({ deal_id: deal.id, type: "email", description: "Older Turnstone email", occurred_at: new Date(Date.now() - 60_000).toISOString() });
+  await api.activity({
+    deal_id: deal.id,
+    type: "email",
+    description: "Older Turnstone email",
+    occurred_at: new Date(Date.now() - 60_000).toISOString(),
+  });
   await api.activity({ deal_id: deal.id, type: "call", description: "Newest Turnstone call" });
   await page.goto("/");
   const items = page.getByRole("list", { name: "Recent activity" }).locator("li");

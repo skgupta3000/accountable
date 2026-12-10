@@ -7,12 +7,23 @@
   "scripts": {
     "dev": "concurrently --kill-others --names api,web --prefix-colors cyan,green \"uv run uvicorn accountable.main:app --port 8000 --reload --reload-dir backend\" \"npm run dev --workspace frontend\"",
     "test": "node scripts/test.mjs",
+    "check": "node scripts/check.mjs",
+    "check:quick": "node scripts/check.mjs --quick",
+    "format": "prettier --write . && uv run ruff format",
     "seed": "uv run python -m accountable.seed"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",
+    "@typescript/native": "npm:typescript@^7.0.2",
     "concurrently": "^10.1.0",
-    "typescript": "^7.0.2"
+    "eslint": "^10.16.0",
+    "eslint-plugin-jsx-a11y-x": "^0.2.1",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "typescript-eslint": "^8.75.0"
   }
 }

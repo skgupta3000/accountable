@@ -14,7 +14,7 @@ import {
   type UniqueIdentifier,
 } from "@dnd-kit/core";
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useMemo, useRef, useState, type ComponentProps } from "react";
 import type { Deal, Stage } from "../../lib/types";
 import { STAGES, stageInfo } from "../deals/stages";
 import type { Board as BoardData } from "./api";
@@ -26,35 +26,65 @@ type Order = Record<Stage, number[]>;
 
 const STAGE_IDS = STAGES.map((s) => s.id);
 
+/** The column a card is in on the page. The dragged card is always on show, so this is where it is now. */
+const stageOnPage = (id: UniqueIdentifier) =>
+  document.querySelector(`[data-deal="${id}"]`)?.closest<HTMLElement>("[data-stage]")?.dataset.stage as
+    Stage | undefined;
+
 /**
  * Keyboard moves: Left and Right jump to the next column (to the top of its cards), Up and Down
  * move within the column.
  */
-function keyboardCoordinates(stageOf: (id: UniqueIdentifier) => Stage | undefined): KeyboardCoordinateGetter {
-  return (event, args) => {
-    const step = event.code === "ArrowRight" ? 1 : event.code === "ArrowLeft" ? -1 : 0;
-    if (!step) return sortableKeyboardCoordinates(event, args);
-    event.preventDefault();
-    const active = args.context.active;
-    const from = active ? stageOf(active.id) : undefined;
-    const next = from ? STAGE_IDS[STAGE_IDS.indexOf(from) + step] : undefined;
-    const body = next ? document.querySelector(`[data-stage="${next}"] .col-body`) : null;
-    if (!body) return undefined;
-    const rect = body.getBoundingClientRect();
-    return { x: rect.left, y: rect.top + 2 };
-  };
-}
+const keyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
+  const step = event.code === "ArrowRight" ? 1 : event.code === "ArrowLeft" ? -1 : 0;
+  if (!step) return sortableKeyboardCoordinates(event, args);
+  event.preventDefault();
+  const active = args.context.active;
+  const from = active ? stageOnPage(active.id) : undefined;
+  const next = from ? STAGE_IDS[STAGE_IDS.indexOf(from) + step] : undefined;
+  const body = next ? document.querySelector(`[data-stage="${next}"] .col-body`) : null;
+  if (!body) return undefined;
+  const rect = body.getBoundingClientRect();
+  return { x: rect.left, y: rect.top + 2 };
+};
 
 const orderOf = (board: BoardData): Order =>
   Object.fromEntries(board.columns.map((c) => [c.stage, c.deals.map((d) => d.id)])) as Order;
+
+const matchesTerm = (d: Deal, term: string) =>
+  !term || [d.name, d.organization_name, d.contact_name ?? ""].some((text) => text.toLowerCase().includes(term));
+
+/** A column's cards in order: the ones that match the search, plus `keepId` so a dragged card stays in view. */
+const dealsToShow = (ids: number[], byId: Map<number, Deal>, term: string, keepId?: number) =>
+  ids.map((id) => byId.get(id)).filter((d): d is Deal => !!d && (matchesTerm(d, term) || d.id === keepId));
+
+type BoardColumnProps = Omit<ComponentProps<typeof Column>, "deals"> & {
+  ids: number[];
+  byId: Map<number, Deal>;
+  term: string;
+  keepId?: number;
+};
+
+/**
+ * A column whose card list is rebuilt only when its own order, the deals or the search change,
+ * so a drag over one column doesn't re-render the others.
+ */
+const BoardColumn = memo(function BoardColumn({ ids, byId, term, keepId, ...props }: BoardColumnProps) {
+  const deals = useMemo(() => dealsToShow(ids, byId, term, keepId), [ids, byId, term, keepId]);
+  return <Column {...props} deals={deals} />;
+});
 
 type Props = { board: BoardData; filter: string; onAdd: (stage: Stage) => void; onOpen: (deal: Deal) => void };
 
 /** The six columns with drag and drop between and within them (R-PIPE-05, R-PIPE-08). */
 export function Board({ board, filter, onAdd, onOpen }: Props) {
   const move = useMoveDeal();
-  const [order, setOrder] = useState<Order>(() => orderOf(board));
   const [active, setActive] = useState<Deal | null>(null);
+  // The order on show is the server's, except while a card is being dragged, and after a drop
+  // until the board catches up with it, so the card lands where it was dropped.
+  const [local, setLocal] = useState<{ order: Order; board: BoardData } | null>(null);
+  const serverOrder = useMemo(() => orderOf(board), [board]);
+  const order = local && (active || local.board === board) ? local.order : serverOrder;
   const [limits, setLimits] = useState<Record<string, number>>({});
   // The column the dragged card is over, if it needs one more card on show so the card doesn't
   // push another out of view. Kept only if the card is dropped there.
@@ -62,30 +92,13 @@ export function Board({ board, filter, onAdd, onOpen }: Props) {
   const limitOf = (stage: Stage) => (limits[stage] ?? FIRST) + (dragExtra === stage ? 1 : 0);
   const startOrder = useRef<Order | null>(null);
 
-  // Follow the server's board, except in the middle of a drag.
-  useEffect(() => {
-    if (!active) setOrder(orderOf(board));
-  }, [board, active]);
-
   const byId = useMemo(() => new Map(board.columns.flatMap((c) => c.deals).map((d) => [d.id, d])), [board]);
   const term = filter.trim().toLowerCase();
-  const matches = (d: Deal) =>
-    !term || [d.name, d.organization_name, d.contact_name ?? ""].some((text) => text.toLowerCase().includes(term));
-
-  const orderRef = useRef(order);
-  orderRef.current = order;
-  const coordinates = useMemo(
-    () =>
-      keyboardCoordinates((id) =>
-        (Object.keys(orderRef.current) as Stage[]).find((stage) => orderRef.current[stage].includes(Number(id))),
-      ),
-    [],
-  );
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, {
-      coordinateGetter: coordinates,
+      coordinateGetter: keyboardCoordinates,
       keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space", "Enter"] },
     }),
   );
@@ -97,6 +110,7 @@ export function Board({ board, filter, onAdd, onOpen }: Props) {
 
   const onDragStart = ({ active: a }: DragStartEvent) => {
     startOrder.current = order;
+    setLocal({ order, board });
     setActive(byId.get(Number(a.id)) ?? null);
   };
 
@@ -111,7 +125,9 @@ export function Board({ board, filter, onAdd, onOpen }: Props) {
     // Where it goes: before the card it's over, or after it if it's past that card's middle;
     // over the column's empty space, just below the last card on show.
     const limit = limits[to] ?? FIRST;
-    const visible = columnDeals[to].filter((d) => d.id !== id).slice(0, limit);
+    const visible = dealsToShow(order[to], byId, term, active?.id)
+      .filter((d) => d.id !== id)
+      .slice(0, limit);
     const dragged = a.rect.current.translated;
     const below = !!dragged && dragged.top + dragged.height / 2 > over.rect.top + over.rect.height / 2;
     const overVisible = visible.findIndex((d) => d.id === overCard);
@@ -120,11 +136,12 @@ export function Board({ board, filter, onAdd, onOpen }: Props) {
     // The column shows one more card while this one is in it, so no card is pushed out of view.
     // Only one column at a time, so dragging back and forth doesn't keep adding cards.
     setDragExtra(visible.length === limit ? to : null);
-    setOrder((prev) => {
-      const target = prev[to].filter((x) => x !== id);
+    setLocal((prev) => {
+      if (!prev) return prev;
+      const target = prev.order[to].filter((x) => x !== id);
       const index = beforeId !== null ? target.indexOf(beforeId) : afterId !== null ? target.indexOf(afterId) + 1 : 0;
       target.splice(index, 0, id);
-      return { ...prev, [from]: prev[from].filter((x) => x !== id), [to]: target };
+      return { ...prev, order: { ...prev.order, [from]: prev.order[from].filter((x) => x !== id), [to]: target } };
     });
   };
 
@@ -137,7 +154,7 @@ export function Board({ board, filter, onAdd, onOpen }: Props) {
     setDragExtra(null);
     startOrder.current = null;
     if (!over || !deal || !original) {
-      if (original) setOrder(original);
+      setLocal(null);
       return;
     }
     const stage = containerOf(a.id)!;
@@ -147,7 +164,7 @@ export function Board({ board, filter, onAdd, onOpen }: Props) {
     const overIndex = ids.indexOf(Number(over.id));
     const fromIndex = ids.indexOf(id);
     if (overIndex >= 0 && overIndex !== fromIndex) ids = arrayMove(ids, fromIndex, overIndex);
-    setOrder({ ...order, [stage]: ids });
+    setLocal({ order: { ...order, [stage]: ids }, board });
     const index = ids.indexOf(id);
     const unchanged = stage === deal.stage && original[stage].indexOf(id) === index;
     if (!unchanged) move.mutate({ dealId: id, stage, ids, index });
@@ -167,22 +184,6 @@ export function Board({ board, filter, onAdd, onOpen }: Props) {
     onDragCancel: ({ active: a }) => `Move of ${byId.get(Number(a.id))?.name} cancelled.`,
   };
 
-  // One list per column, rebuilt only when that column's order changes, so a drag over one
-  // column doesn't re-render the others.
-  const activeId = active?.id;
-  const cache = useRef(new Map<Stage, { ids: number[]; key: string; deals: Deal[] }>());
-  const columnDeals = Object.fromEntries(
-    STAGES.map(({ id: stage }) => {
-      const ids = order[stage];
-      const key = term ? `${term}|${activeId ?? ""}` : "";
-      const hit = cache.current.get(stage);
-      if (hit && hit.ids === ids && hit.key === key && hit.deals.every((d) => byId.get(d.id) === d))
-        return [stage, hit.deals];
-      const deals = ids.map((id) => byId.get(id)!).filter((d) => d && (matches(d) || d.id === activeId));
-      cache.current.set(stage, { ids, key, deals });
-      return [stage, deals];
-    }),
-  ) as Record<Stage, Deal[]>;
   const showMore = useCallback((stage: Stage) => setLimits((l) => ({ ...l, [stage]: (l[stage] ?? FIRST) + MORE })), []);
   const showFewer = useCallback((stage: Stage) => setLimits((l) => ({ ...l, [stage]: FIRST })), []);
 
@@ -196,7 +197,7 @@ export function Board({ board, filter, onAdd, onOpen }: Props) {
       onDragOver={onDragOver}
       onDragEnd={onDragEnd}
       onDragCancel={() => {
-        if (startOrder.current) setOrder(startOrder.current);
+        setLocal(null);
         startOrder.current = null;
         setActive(null);
         setDragExtra(null);
@@ -213,10 +214,13 @@ export function Board({ board, filter, onAdd, onOpen }: Props) {
         {STAGES.map((info) => {
           const column = board.columns.find((c) => c.stage === info.id)!;
           return (
-            <Column
+            <BoardColumn
               key={info.id}
               stage={info.id}
-              deals={columnDeals[info.id]}
+              ids={order[info.id]}
+              byId={byId}
+              term={term}
+              keepId={term ? active?.id : undefined}
               count={column.count}
               value={column.value}
               expected={column.expected}

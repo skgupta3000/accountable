@@ -1,0 +1,13 @@
+# gitleaks' own rules, plus two allowances for files that never reach git.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The git-ignored .env, where this computer's own keys belong"
+paths = ['''(^|/)\.env$''']
+
+[[allowlists]]
+# gitleaks already skips installed Python packages on Mac and Linux (lib/python3.x/site-packages),
+# but not Windows' layout, where it finds false keys in SQLAlchemy's source.
+description = "Third-party Python packages installed in .venv on Windows"
+paths = ['''(^|/)\.venv/Lib/site-packages/''']

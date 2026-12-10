@@ -41,7 +41,8 @@ export function mockApi(routes: Record<string, (body: unknown, url: URL) => unkn
         return m === method && (url.pathname + url.search).startsWith(p);
       })
       .sort((a, b) => b.length - a.length)[0];
-    if (!match) return new Response(JSON.stringify({ detail: `No mock for ${method} ${url.pathname}` }), { status: 500 });
+    if (!match)
+      return new Response(JSON.stringify({ detail: `No mock for ${method} ${url.pathname}` }), { status: 500 });
     const result = await routes[match](body, url);
     if (result instanceof Response) return result;
     if (result === undefined) return new Response(null, { status: 204 });

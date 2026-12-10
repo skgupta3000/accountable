@@ -28,7 +28,14 @@ const COLUMNS: Column<Organization>[] = [
         </a>
       ) : null,
   },
-  { id: "contacts", header: "Contacts", sort: "contacts", align: "right", className: "mono", cell: (o) => o.contact_count },
+  {
+    id: "contacts",
+    header: "Contacts",
+    sort: "contacts",
+    align: "right",
+    className: "mono",
+    cell: (o) => o.contact_count,
+  },
   { id: "deals", header: "Deals", sort: "deals", align: "right", className: "mono", cell: (o) => o.deal_count },
 ];
 
@@ -70,7 +77,9 @@ export function OrganizationsPage() {
         onDelete={setDeleting}
         empty={
           params.q ? (
-            <EmptyState title="No organizations match your search.">Try a different name, website or industry.</EmptyState>
+            <EmptyState title="No organizations match your search.">
+              Try a different name, website or industry.
+            </EmptyState>
           ) : (
             <EmptyState title="No organizations yet.">Add one to get started.</EmptyState>
           )
@@ -82,7 +91,13 @@ export function OrganizationsPage() {
         organization={editing && editing !== "new" ? editing : undefined}
       />
       {deleting ? (
-        <ConfirmDelete kind="organization" id={deleting.id} name={deleting.name} open onOpenChange={(open) => !open && setDeleting(null)} />
+        <ConfirmDelete
+          kind="organization"
+          id={deleting.id}
+          name={deleting.name}
+          open
+          onOpenChange={(open) => !open && setDeleting(null)}
+        />
       ) : null}
     </>
   );

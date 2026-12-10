@@ -25,11 +25,15 @@ export function PipelinePage() {
         <div className="summary">
           <div className="sum">
             <div className="l">Open value</div>
-            <div className="v" data-testid="open-value">{totals ? money(totals.value) : "…"}</div>
+            <div className="v" data-testid="open-value">
+              {totals ? money(totals.value) : "…"}
+            </div>
           </div>
           <div className="sum">
             <div className="l">Expected revenue</div>
-            <div className="v" data-testid="open-expected">{totals ? money(totals.expected) : "…"}</div>
+            <div className="v" data-testid="open-expected">
+              {totals ? money(totals.expected) : "…"}
+            </div>
           </div>
           <div className="sum">
             <div className="l">Late deals</div>

@@ -51,6 +51,8 @@ export const DealCard = memo(function DealCard({ deal, onOpen }: Props) {
       ref={setNodeRef}
       {...attributes}
       {...listeners}
+      role="button"
+      tabIndex={0}
       aria-roledescription="deal card"
       aria-label={`${deal.name}, ${deal.organization_name}, ${money(deal.value)}`}
       data-deal={deal.id}

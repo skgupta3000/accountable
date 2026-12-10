@@ -1,16 +1,20 @@
 """Activities (R-DATA-06, R-DATA-07, R-API-02, C5, C11)."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from accountable import config
 
 
 def test_needs_type_description_and_a_contact_or_deal(client, make):
     jane = make.contact(make.org())
-    assert client.post("/api/activities", json={"description": "x", "contact_id": jane["id"]}).json()["detail"] == \
-        "Type is required."
-    assert client.post("/api/activities", json={"type": "note", "contact_id": jane["id"]}).json()["detail"] == \
-        "Description is required."
+    assert (
+        client.post("/api/activities", json={"description": "x", "contact_id": jane["id"]}).json()["detail"]
+        == "Type is required."
+    )
+    assert (
+        client.post("/api/activities", json={"type": "note", "contact_id": jane["id"]}).json()["detail"]
+        == "Description is required."
+    )
     response = client.post("/api/activities", json={"type": "note", "description": "x"})
     assert response.status_code == 400
     assert response.json()["detail"] == "Link the activity to a contact, a deal or both."
@@ -18,8 +22,9 @@ def test_needs_type_description_and_a_contact_or_deal(client, make):
 
 def test_users_cant_create_stage_changes(client, make):
     jane = make.contact(make.org())
-    response = client.post("/api/activities", json={"type": "stage_change", "description": "x",
-                                                    "contact_id": jane["id"]})
+    response = client.post(
+        "/api/activities", json={"type": "stage_change", "description": "x", "contact_id": jane["id"]}
+    )
     assert response.status_code == 422
 
 
@@ -75,8 +80,9 @@ def test_edit_and_delete_notes_calls_and_emails(client, make):
     jane = make.contact(org)
     deal = make.deal(org)
     activity = make.activity("First text", contact=jane)
-    updated = client.patch(f"/api/activities/{activity['id']}",
-                           json={"description": "Better text", "type": "call", "deal_id": deal["id"]}).json()
+    updated = client.patch(
+        f"/api/activities/{activity['id']}", json={"description": "Better text", "type": "call", "deal_id": deal["id"]}
+    ).json()
     assert (updated["description"], updated["type"], updated["deal_id"]) == ("Better text", "call", deal["id"])
     response = client.patch(f"/api/activities/{activity['id']}", json={"contact_id": None, "deal_id": None})
     assert response.status_code == 400
@@ -90,8 +96,10 @@ def test_stage_change_entries_cant_be_edited_or_deleted_on_their_own(client, mak
     entry = client.get(f"/api/deals/{deal['id']}").json()["timeline"][0]
     response = client.patch(f"/api/activities/{entry['id']}", json={"description": "Changed"})
     assert response.status_code == 409
-    assert response.json()["detail"] == \
-        "Stage changes are recorded by the app, so they can't be edited or deleted on their own."
+    assert (
+        response.json()["detail"]
+        == "Stage changes are recorded by the app, so they can't be edited or deleted on their own."
+    )
     assert client.delete(f"/api/activities/{entry['id']}").status_code == 409
     assert client.get(f"/api/activities/{entry['id']}").json()["description"] == "Moved from New to Qualified"
 
@@ -103,7 +111,7 @@ def test_list_filters_by_contact_and_deal(client, make):
     make.activity("Jane only", contact=jane)
     make.activity("Bob and deal", contact=bob, deal=deal)
     make.activity("Deal only", deal=deal)
-    names = lambda q: sorted(a["description"] for a in client.get(f"/api/activities?{q}").json()["items"])  # noqa: E731
+    names = lambda q: sorted(a["description"] for a in client.get(f"/api/activities?{q}").json()["items"])
     assert names(f"contact_id={jane['id']}") == ["Jane only"]
     assert names(f"deal_id={deal['id']}") == ["Bob and deal", "Deal only"]
     assert client.get("/api/activities").json()["total"] == 3
@@ -113,7 +121,7 @@ def test_check_uses_local_today_for_overdue(make):
     jane = make.contact(make.org())
     activity = make.activity("Due today", contact=jane, follow_up_date="2026-12-02")
     assert activity["overdue"] is False
-    config.set_now(datetime(2026, 12, 3, 4, 59, tzinfo=timezone.utc))  # still 2 Dec in New York
+    config.set_now(datetime(2026, 12, 3, 4, 59, tzinfo=UTC))  # still 2 Dec in New York
     assert make.client.get(f"/api/activities/{activity['id']}").json()["overdue"] is False
-    config.set_now(datetime(2026, 12, 3, 5, 0, tzinfo=timezone.utc) + timedelta(minutes=1))
+    config.set_now(datetime(2026, 12, 3, 5, 0, tzinfo=UTC) + timedelta(minutes=1))
     assert make.client.get(f"/api/activities/{activity['id']}").json()["overdue"] is True

@@ -21,13 +21,7 @@ export const keys = {
   dashboard: ["dashboard"] as const,
 };
 
-export type Change =
-  | "organization"
-  | "contact"
-  | "deal"
-  | "dealMove"
-  | "activity"
-  | "delete";
+export type Change = "organization" | "contact" | "deal" | "dealMove" | "activity" | "delete";
 
 // Record pages show linked records (an organization page lists its deals, a deal page its
 // contact's name, timelines show both), so most changes reach several areas.

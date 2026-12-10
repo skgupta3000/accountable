@@ -3,12 +3,13 @@
 from datetime import date
 
 import pytest
-from sqlalchemy import inspect, insert, select
+from sqlalchemy import DateTime, Enum, insert, inspect, select
 from sqlalchemy.exc import IntegrityError
 
 from accountable import config
 from accountable.crm import stages
 from accountable.crm.tables import activities, contacts, deals, organizations
+from accountable.db import UTCDateTime
 
 
 def columns(engine, table):
@@ -23,14 +24,48 @@ def test_four_tables(engine):
     "table, expected",
     [
         ("organizations", {"id": False, "name": False, "website": True, "industry": True, "notes": True}),
-        ("contacts", {"id": False, "name": False, "email": True, "phone": True, "job_title": True,
-                      "organization_id": False, "status": False}),
-        ("deals", {"id": False, "name": False, "organization_id": False, "contact_id": True, "stage": False,
-                   "furthest_stage": False, "value": False, "probability": False, "close_date": True,
-                   "position": False}),
-        ("activities", {"id": False, "type": False, "contact_id": True, "deal_id": True, "description": False,
-                        "occurred_at": False, "follow_up_date": True, "follow_up_done": False,
-                        "from_stage": True, "to_stage": True}),
+        (
+            "contacts",
+            {
+                "id": False,
+                "name": False,
+                "email": True,
+                "phone": True,
+                "job_title": True,
+                "organization_id": False,
+                "status": False,
+            },
+        ),
+        (
+            "deals",
+            {
+                "id": False,
+                "name": False,
+                "organization_id": False,
+                "contact_id": True,
+                "stage": False,
+                "furthest_stage": False,
+                "value": False,
+                "probability": False,
+                "close_date": True,
+                "position": False,
+            },
+        ),
+        (
+            "activities",
+            {
+                "id": False,
+                "type": False,
+                "contact_id": True,
+                "deal_id": True,
+                "description": False,
+                "occurred_at": False,
+                "follow_up_date": True,
+                "follow_up_done": False,
+                "from_stage": True,
+                "to_stage": True,
+            },
+        ),
     ],
 )
 def test_columns_and_required_fields(engine, table, expected):
@@ -47,16 +82,27 @@ def test_types():
     assert str(deals.c.probability.type) == "INTEGER"
     assert str(deals.c.close_date.type) == "DATE"
     assert str(deals.c.position.type) == "FLOAT"
-    assert activities.c.occurred_at.type.impl.timezone is True
-    assert set(contacts.c.status.type.enums) == {"lead", "qualified", "customer"}
-    assert list(deals.c.stage.type.enums) == list(stages.STAGES)
-    assert list(deals.c.furthest_stage.type.enums) == list(stages.OPEN_STAGES)
-    assert set(activities.c.type.type.enums) == {"note", "call", "email", "stage_change"}
+    occurred_at = activities.c.occurred_at.type
+    assert isinstance(occurred_at, UTCDateTime)
+    stored_as = occurred_at.impl
+    assert isinstance(stored_as, DateTime) and stored_as.timezone is True
+    assert set(enum_values(contacts.c.status)) == {"lead", "qualified", "customer"}
+    assert enum_values(deals.c.stage) == list(stages.STAGES)
+    assert enum_values(deals.c.furthest_stage) == list(stages.OPEN_STAGES)
+    assert set(enum_values(activities.c.type)) == {"note", "call", "email", "stage_change"}
+
+
+def enum_values(column) -> list[str]:
+    assert isinstance(column.type, Enum)
+    return list(column.type.enums)
 
 
 def test_foreign_keys_and_delete_behaviour(engine):
-    fks = {(t, fk["constrained_columns"][0]): fk for t in ("contacts", "deals", "activities")
-           for fk in inspect(engine).get_foreign_keys(t)}
+    fks = {
+        (t, fk["constrained_columns"][0]): fk
+        for t in ("contacts", "deals", "activities")
+        for fk in inspect(engine).get_foreign_keys(t)
+    }
     assert fks[("contacts", "organization_id")]["options"].get("ondelete") == "RESTRICT"
     assert fks[("deals", "organization_id")]["options"].get("ondelete") == "RESTRICT"
     assert fks[("deals", "contact_id")]["options"].get("ondelete") == "SET NULL"
@@ -113,7 +159,12 @@ def test_indexes(engine):
 
 def test_usual_probabilities():
     assert stages.USUAL_PROBABILITY == {
-        "new": 10, "qualified": 25, "proposal": 50, "negotiation": 75, "won": 100, "lost": 0,
+        "new": 10,
+        "qualified": 25,
+        "proposal": 50,
+        "negotiation": 75,
+        "won": 100,
+        "lost": 0,
     }
 
 
@@ -127,6 +178,7 @@ def test_furthest_stage_goes_up_never_down():
 def test_close_date_is_a_plain_date(engine):
     with engine.begin() as conn:
         conn.execute(insert(organizations).values(id=1, name="Acme"))
-        conn.execute(insert(deals).values(name="D", organization_id=1, value=1, probability=10,
-                                          close_date=date(2026, 12, 18)))
+        conn.execute(
+            insert(deals).values(name="D", organization_id=1, value=1, probability=10, close_date=date(2026, 12, 18))
+        )
         assert conn.execute(select(deals.c.close_date)).scalar_one() == date(2026, 12, 18)

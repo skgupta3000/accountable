@@ -55,7 +55,9 @@ export function shortDate(iso: string, now: Date = new Date()): string {
 /** For pipeline cards: "18 Dec", or "10 Mar ’27" in another year. */
 export function cardDate(iso: string, now: Date = new Date()): string {
   const date = parseDate(iso);
-  return date.getFullYear() === now.getFullYear() ? format(date, "d MMM") : `${format(date, "d MMM")} ’${format(date, "yy")}`;
+  return date.getFullYear() === now.getFullYear()
+    ? format(date, "d MMM")
+    : `${format(date, "d MMM")} ’${format(date, "yy")}`;
 }
 
 /** For tables: "18 Dec 2026". */

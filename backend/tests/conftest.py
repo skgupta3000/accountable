@@ -2,7 +2,7 @@
 
 import os
 import tempfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 # Before the app is imported: never let a test reach the real database (R-DATA-01).
@@ -17,7 +17,7 @@ from accountable.db import make_engine, metadata
 from accountable.main import create_app
 
 # Wednesday 2 December 2026, 10:00 in New York.
-FIXED_NOW = datetime(2026, 12, 2, 15, 0, tzinfo=timezone.utc)
+FIXED_NOW = datetime(2026, 12, 2, 15, 0, tzinfo=UTC)
 TIME_ZONE = "America/New_York"
 
 

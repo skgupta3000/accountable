@@ -77,7 +77,15 @@ export function RevenueChart({ months }: { months: Month[] }) {
             </defs>
             <CartesianGrid vertical={false} stroke={GRID} />
             <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={false} interval={0} dy={6} />
-            <YAxis ticks={ticks} domain={[0, ticks.at(-1)!]} tickFormatter={axisMoney} tick={AXIS} tickLine={false} axisLine={false} width={56} />
+            <YAxis
+              ticks={ticks}
+              domain={[0, ticks.at(-1)!]}
+              tickFormatter={axisMoney}
+              tick={AXIS}
+              tickLine={false}
+              axisLine={false}
+              width={56}
+            />
             <Tooltip
               cursor={{ stroke: "#B8C6CA", strokeWidth: 1 }}
               content={({ active, payload }) =>
@@ -102,7 +110,12 @@ export function RevenueChart({ months }: { months: Month[] }) {
           </AreaChart>
         </ResponsiveContainer>
       </div>
-      <MonthTable caption="Revenue won per month" months={months} value={(m) => money(m.won_value)} heading="Revenue won" />
+      <MonthTable
+        caption="Revenue won per month"
+        months={months}
+        value={(m) => money(m.won_value)}
+        heading="Revenue won"
+      />
     </figure>
   );
 }
@@ -118,7 +131,15 @@ export function DealsWonChart({ months }: { months: Month[] }) {
           <BarChart data={data} margin={{ top: 18, right: 6, bottom: 0, left: 0 }} barCategoryGap="22%">
             <CartesianGrid vertical={false} stroke={GRID} />
             <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={false} interval={0} dy={6} />
-            <YAxis ticks={ticks} domain={[0, ticks.at(-1)!]} allowDecimals={false} tick={AXIS} tickLine={false} axisLine={false} width={28} />
+            <YAxis
+              ticks={ticks}
+              domain={[0, ticks.at(-1)!]}
+              allowDecimals={false}
+              tick={AXIS}
+              tickLine={false}
+              axisLine={false}
+              width={28}
+            />
             <Tooltip
               cursor={{ fill: "rgba(7, 59, 76, 0.04)" }}
               content={({ active, payload }) =>
@@ -139,12 +160,27 @@ export function DealsWonChart({ months }: { months: Month[] }) {
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <MonthTable caption="Deals won per month" months={months} value={(m) => String(m.won_count)} heading="Deals won" />
+      <MonthTable
+        caption="Deals won per month"
+        months={months}
+        value={(m) => String(m.won_count)}
+        heading="Deals won"
+      />
     </figure>
   );
 }
 
-function MonthTable({ caption, months, value, heading }: { caption: string; months: Month[]; value: (m: Month) => string; heading: string }) {
+function MonthTable({
+  caption,
+  months,
+  value,
+  heading,
+}: {
+  caption: string;
+  months: Month[];
+  value: (m: Month) => string;
+  heading: string;
+}) {
   return (
     <table className="visually-hidden" data-testid={`table-${heading.toLowerCase().replace(" ", "-")}`}>
       <caption>{caption}</caption>

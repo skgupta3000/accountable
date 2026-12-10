@@ -114,9 +114,7 @@ activities = Table(
     Column("to_stage", _enum(STAGES, "activity_to_stage")),
     *_timestamps(),
     # R-DATA-07: an activity belongs to a contact, a deal or both.
-    CheckConstraint(
-        or_(Column("contact_id").is_not(None), Column("deal_id").is_not(None)), name="contact_or_deal"
-    ),
+    CheckConstraint(or_(Column("contact_id").is_not(None), Column("deal_id").is_not(None)), name="contact_or_deal"),
     Index(None, "contact_id"),
     Index(None, "deal_id"),
     Index(None, "follow_up_date", "follow_up_done"),

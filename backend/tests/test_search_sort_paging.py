@@ -12,32 +12,50 @@ def data(make):
     acme = make.org("Acme Robotics", website="https://acme.test", industry="Manufacturing")
     blue = make.org("Bluebird Foods", website="https://bluebird.test", industry="Retail")
     zed = make.contact(acme, "Zed Ortiz", email="zed@acme.test", phone="+1 555 0101", job_title="Buyer")
-    amy = make.contact(blue, "Amy Chen", email="amy@bluebird.test", phone="+1 555 0199", job_title="Head of IT",
-                       status="customer")
+    amy = make.contact(
+        blue, "Amy Chen", email="amy@bluebird.test", phone="+1 555 0199", job_title="Head of IT", status="customer"
+    )
     make.deal(acme, "Warehouse scanners", value=500_000, contact=zed, close_date="2027-02-01", stage="proposal")
     make.deal(blue, "Store refresh", value=900_000, contact=amy, close_date="2026-12-20")
     make.deal(blue, "Loyalty app", value=100_000, close_date="2027-05-01", stage="negotiation")
     return {"acme": acme, "blue": blue}
 
 
-@pytest.mark.parametrize("q, expected", [
-    ("acme", ["Acme Robotics"]), ("bluebird.test", ["Bluebird Foods"]), ("RETAIL", ["Bluebird Foods"]),
-])
+@pytest.mark.parametrize(
+    "q, expected",
+    [
+        ("acme", ["Acme Robotics"]),
+        ("bluebird.test", ["Bluebird Foods"]),
+        ("RETAIL", ["Bluebird Foods"]),
+    ],
+)
 def test_organization_search(client, data, q, expected):
     assert names(client, f"/api/organizations?q={q}") == expected
 
 
-@pytest.mark.parametrize("q, expected", [
-    ("zed", ["Zed Ortiz"]), ("amy@", ["Amy Chen"]), ("0199", ["Amy Chen"]), ("buyer", ["Zed Ortiz"]),
-    ("bluebird", ["Amy Chen"]), ("robotics", ["Zed Ortiz"]),
-])
+@pytest.mark.parametrize(
+    "q, expected",
+    [
+        ("zed", ["Zed Ortiz"]),
+        ("amy@", ["Amy Chen"]),
+        ("0199", ["Amy Chen"]),
+        ("buyer", ["Zed Ortiz"]),
+        ("bluebird", ["Amy Chen"]),
+        ("robotics", ["Zed Ortiz"]),
+    ],
+)
 def test_contact_search(client, data, q, expected):
     assert names(client, f"/api/contacts?q={q}") == expected
 
 
-@pytest.mark.parametrize("q, expected", [
-    ("scanner", ["Warehouse scanners"]), ("bluebird", ["Loyalty app", "Store refresh"]), ("amy", ["Store refresh"]),
-])
+@pytest.mark.parametrize(
+    "q, expected",
+    [
+        ("scanner", ["Warehouse scanners"]),
+        ("bluebird", ["Loyalty app", "Store refresh"]),
+        ("amy", ["Store refresh"]),
+    ],
+)
 def test_deal_search(client, data, q, expected):
     assert sorted(names(client, f"/api/deals?q={q}")) == expected
 
@@ -50,27 +68,30 @@ def test_search_treats_wildcards_as_text(client, make):
     assert org
 
 
-@pytest.mark.parametrize("path, sort, ascending", [
-    ("organizations", "name", ["Acme Robotics", "Bluebird Foods"]),
-    ("organizations", "industry", ["Acme Robotics", "Bluebird Foods"]),
-    ("organizations", "website", ["Acme Robotics", "Bluebird Foods"]),
-    ("organizations", "contacts", None),
-    ("organizations", "deals", ["Acme Robotics", "Bluebird Foods"]),
-    ("contacts", "name", ["Amy Chen", "Zed Ortiz"]),
-    ("contacts", "organization", ["Zed Ortiz", "Amy Chen"]),
-    ("contacts", "job_title", ["Zed Ortiz", "Amy Chen"]),
-    ("contacts", "email", ["Amy Chen", "Zed Ortiz"]),
-    ("contacts", "phone", ["Zed Ortiz", "Amy Chen"]),
-    ("contacts", "status", ["Zed Ortiz", "Amy Chen"]),
-    ("deals", "name", ["Loyalty app", "Store refresh", "Warehouse scanners"]),
-    ("deals", "organization", None),
-    ("deals", "contact", ["Store refresh", "Warehouse scanners", "Loyalty app"]),
-    ("deals", "stage", None),
-    ("deals", "value", ["Loyalty app", "Warehouse scanners", "Store refresh"]),
-    ("deals", "probability", ["Store refresh", "Warehouse scanners", "Loyalty app"]),
-    ("deals", "expected", ["Loyalty app", "Store refresh", "Warehouse scanners"]),
-    ("deals", "close_date", ["Store refresh", "Warehouse scanners", "Loyalty app"]),
-])
+@pytest.mark.parametrize(
+    "path, sort, ascending",
+    [
+        ("organizations", "name", ["Acme Robotics", "Bluebird Foods"]),
+        ("organizations", "industry", ["Acme Robotics", "Bluebird Foods"]),
+        ("organizations", "website", ["Acme Robotics", "Bluebird Foods"]),
+        ("organizations", "contacts", None),
+        ("organizations", "deals", ["Acme Robotics", "Bluebird Foods"]),
+        ("contacts", "name", ["Amy Chen", "Zed Ortiz"]),
+        ("contacts", "organization", ["Zed Ortiz", "Amy Chen"]),
+        ("contacts", "job_title", ["Zed Ortiz", "Amy Chen"]),
+        ("contacts", "email", ["Amy Chen", "Zed Ortiz"]),
+        ("contacts", "phone", ["Zed Ortiz", "Amy Chen"]),
+        ("contacts", "status", ["Zed Ortiz", "Amy Chen"]),
+        ("deals", "name", ["Loyalty app", "Store refresh", "Warehouse scanners"]),
+        ("deals", "organization", None),
+        ("deals", "contact", ["Store refresh", "Warehouse scanners", "Loyalty app"]),
+        ("deals", "stage", None),
+        ("deals", "value", ["Loyalty app", "Warehouse scanners", "Store refresh"]),
+        ("deals", "probability", ["Store refresh", "Warehouse scanners", "Loyalty app"]),
+        ("deals", "expected", ["Loyalty app", "Store refresh", "Warehouse scanners"]),
+        ("deals", "close_date", ["Store refresh", "Warehouse scanners", "Loyalty app"]),
+    ],
+)
 def test_every_sortable_column_sorts_both_ways(client, data, path, sort, ascending):
     up = names(client, f"/api/{path}?sort={sort}&dir=asc")
     down = names(client, f"/api/{path}?sort={sort}&dir=desc")

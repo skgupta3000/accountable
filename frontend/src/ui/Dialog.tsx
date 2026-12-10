@@ -1,6 +1,6 @@
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
 type Props = {
   open: boolean;
@@ -11,13 +11,24 @@ type Props = {
   width?: number;
 };
 
+// The first box to type in, which a form in a dialog opens in, rather than on the close button.
+const FIRST_FIELD = "form input:not([type=radio]):not([type=checkbox]), form textarea, form select";
+
 /** A dialog on Radix (R-FORM-01). */
 export function Dialog({ open, onOpenChange, title, description, children, width }: Props) {
+  const content = useRef<HTMLDivElement>(null);
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="overlay" />
         <RadixDialog.Content
+          ref={content}
+          onOpenAutoFocus={(event) => {
+            const field = content.current?.querySelector<HTMLElement>(FIRST_FIELD);
+            if (!field) return; // Radix's own choice: the first thing that takes focus
+            event.preventDefault();
+            field.focus();
+          }}
           className="dialog"
           style={width ? { width: `min(${width}px, calc(100vw - 32px))` } : undefined}
         >

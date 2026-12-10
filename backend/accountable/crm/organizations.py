@@ -42,9 +42,14 @@ class OrganizationPatch(BaseModel):
 # ---------------------------------------------------------------- queries
 
 contact_count = (
-    select(func.count()).where(contacts.c.organization_id == organizations.c.id).scalar_subquery().label("contact_count")
+    select(func.count())
+    .where(contacts.c.organization_id == organizations.c.id)
+    .scalar_subquery()
+    .label("contact_count")
 )
-deal_count = select(func.count()).where(deals.c.organization_id == organizations.c.id).scalar_subquery().label("deal_count")
+deal_count = (
+    select(func.count()).where(deals.c.organization_id == organizations.c.id).scalar_subquery().label("deal_count")
+)
 
 ROW = select(organizations, contact_count, deal_count)
 
@@ -60,9 +65,13 @@ SORTS = {
 
 def list_organizations(conn: Connection, params: ListParams) -> dict:
     return list_page(
-        conn, ROW,
+        conn,
+        ROW,
         search=[organizations.c.name, organizations.c.website, organizations.c.industry],
-        sorts=SORTS, default_sort="name", tiebreak=organizations.c.id, **params.as_kwargs(),
+        sorts=SORTS,
+        default_sort="name",
+        tiebreak=organizations.c.id,
+        **params.as_kwargs(),
     )
 
 
@@ -77,21 +86,24 @@ def get_organization(conn: Connection, organization_id: int) -> dict:
     """The organization with its contacts and deals (R-API-05)."""
     org = get_row(conn, organization_id)
     people = conn.execute(
-        select(contacts.c.id, contacts.c.name, contacts.c.email, contacts.c.phone, contacts.c.job_title,
-               contacts.c.status)
+        select(
+            contacts.c.id, contacts.c.name, contacts.c.email, contacts.c.phone, contacts.c.job_title, contacts.c.status
+        )
         .where(contacts.c.organization_id == organization_id)
         .order_by(func.lower(contacts.c.name), contacts.c.id)
     ).mappings()
     org["contacts"] = [dict(p) for p in people]
     org["deals"] = deals_module.deal_rows(
-        conn, deals_module.DEAL_ROW.where(deals.c.organization_id == organization_id)
-        .order_by(deals.c.created_at.desc(), deals.c.id.desc())
+        conn,
+        deals_module.DEAL_ROW.where(deals.c.organization_id == organization_id).order_by(
+            deals.c.created_at.desc(), deals.c.id.desc()
+        ),
     )
     return org
 
 
 def create_organization(conn: Connection, body: OrganizationIn) -> dict:
-    new_id = conn.execute(insert(organizations).values(**body.model_dump())).inserted_primary_key[0]
+    new_id = conn.execute(insert(organizations).values(**body.model_dump()).returning(organizations.c.id)).scalar_one()
     return get_row(conn, new_id)
 
 
@@ -105,11 +117,13 @@ def update_organization(conn: Connection, organization_id: int, body: Organizati
 
 def linked_records(conn: Connection, organization_id: int) -> tuple[list[dict], list[dict]]:
     people = conn.execute(
-        select(contacts.c.id, contacts.c.name).where(contacts.c.organization_id == organization_id)
+        select(contacts.c.id, contacts.c.name)
+        .where(contacts.c.organization_id == organization_id)
         .order_by(func.lower(contacts.c.name))
     ).mappings()
     sales = conn.execute(
-        select(deals.c.id, deals.c.name).where(deals.c.organization_id == organization_id)
+        select(deals.c.id, deals.c.name)
+        .where(deals.c.organization_id == organization_id)
         .order_by(func.lower(deals.c.name))
     ).mappings()
     return [dict(p) for p in people], [dict(d) for d in sales]
@@ -121,15 +135,19 @@ def _blocked_message(org: dict, people: list, sales: list) -> str:
         parts.append(f"{len(people)} contact" + ("s" if len(people) != 1 else ""))
     if sales:
         parts.append(f"{len(sales)} deal" + ("s" if len(sales) != 1 else ""))
-    return (f"{org['name']} can't be deleted while it has {' and '.join(parts)}. "
-            "Move or delete them first.")
+    return f"{org['name']} can't be deleted while it has {' and '.join(parts)}. Move or delete them first."
 
 
 def delete_impact(conn: Connection, organization_id: int) -> dict:
     org = get_row(conn, organization_id)
     people, sales = linked_records(conn, organization_id)
     if people or sales:
-        return {"can_delete": False, "message": _blocked_message(org, people, sales), "contacts": people, "deals": sales}
+        return {
+            "can_delete": False,
+            "message": _blocked_message(org, people, sales),
+            "contacts": people,
+            "deals": sales,
+        }
     return {"can_delete": True, "message": "Nothing else is affected.", "contacts": [], "deals": []}
 
 
@@ -144,7 +162,9 @@ def delete_organization(conn: Connection, organization_id: int) -> dict | None:
 
 def industries(conn: Connection) -> list[str]:
     rows = conn.execute(
-        select(organizations.c.industry).where(organizations.c.industry.is_not(None)).distinct()
+        select(organizations.c.industry)
+        .where(organizations.c.industry.is_not(None))
+        .distinct()
         .order_by(organizations.c.industry)
     ).scalars()
     return list(rows)
@@ -197,7 +217,12 @@ def delete_route(organization_id: int, engine: EngineDep):
         blocked = delete_organization(conn, organization_id)
     if blocked:
         # R-RULE-07: refused, with the records that are in the way.
-        return JSONResponse(status_code=409, content={
-            "detail": blocked["message"], "contacts": blocked["contacts"], "deals": blocked["deals"],
-        })
+        return JSONResponse(
+            status_code=409,
+            content={
+                "detail": blocked["message"],
+                "contacts": blocked["contacts"],
+                "deals": blocked["deals"],
+            },
+        )
     return Response(status_code=204)

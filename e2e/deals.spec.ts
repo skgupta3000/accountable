@@ -93,7 +93,12 @@ test("late deals stand out in the table and on the deal page", async ({ page, ap
 test("deal page shows its details and timeline", async ({ page, api }) => {
   const org = await api.org("Dunlin Data");
   const dan = await api.contact(org, "Dan Dunlin");
-  const deal = await api.deal(org, "Dunlin warehouse", { contact_id: dan.id, value: 4_000_000, stage: "proposal", close_date: today(30) });
+  const deal = await api.deal(org, "Dunlin warehouse", {
+    contact_id: dan.id,
+    value: 4_000_000,
+    stage: "proposal",
+    close_date: today(30),
+  });
   await api.activity({ deal_id: deal.id, description: "Sent the proposal" });
   await page.goto(`/deals/${deal.id}`);
   const details = page.getByRole("region", { name: "Details" });

@@ -3,7 +3,7 @@
 Today is Wednesday 2 December 2026, so the 12 months are January to December 2026.
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import update
@@ -32,8 +32,9 @@ def data(client, make, engine):
     d["negotiation"] = make.deal(org, "Negotiation", value=6 * K, stage="negotiation", probability=60)
     ancient = make.deal(org, "Created long ago", value=50 * K, stage="negotiation")
     with engine.begin() as conn:
-        conn.execute(update(deals).where(deals.c.id == ancient["id"])
-                     .values(created_at=datetime(2025, 6, 1, tzinfo=timezone.utc)))
+        conn.execute(
+            update(deals).where(deals.c.id == ancient["id"]).values(created_at=datetime(2025, 6, 1, tzinfo=UTC))
+        )
     d["ancient"] = ancient
     d["jane"] = jane
     return d
@@ -105,8 +106,13 @@ def test_recent_activity_is_the_last_15_in_order(client, make, data):
 
 def test_follow_ups_overdue_first_then_the_next_14_days(client, make, data):
     jane = data["jane"]
-    for due, text in [("2026-12-16", "In 14 days"), ("2026-11-25", "Overdue a week"), ("2026-12-17", "In 15 days"),
-                      ("2026-12-02", "Due today"), ("2026-12-01", "Overdue a day")]:
+    for due, text in [
+        ("2026-12-16", "In 14 days"),
+        ("2026-11-25", "Overdue a week"),
+        ("2026-12-17", "In 15 days"),
+        ("2026-12-02", "Due today"),
+        ("2026-12-01", "Overdue a day"),
+    ]:
         make.activity(text, contact=jane, follow_up_date=due)
     done = make.activity("Done already", contact=jane, follow_up_date="2026-11-20")
     client.patch(f"/api/activities/{done['id']}", json={"follow_up_done": True})
@@ -133,12 +139,12 @@ def test_month_boundaries_in_local_time(client, make):
     make.deal(org, "Won 1 Dec", stage="won", close_date="2026-12-01")
     make.deal(org, "Won 30 Nov", stage="won", close_date="2026-11-30", value=3 * K)
     # 04:00 UTC on 1 December is still 30 November in New York.
-    config.set_now(datetime(2026, 12, 1, 4, 0, tzinfo=timezone.utc))
+    config.set_now(datetime(2026, 12, 1, 4, 0, tzinfo=UTC))
     data = dash(client)
     assert data["today"] == "2026-11-30"
     assert data["monthly"][-1]["month"] == "2026-11-01"
     assert data["kpis"]["won_this_month"] == 3 * K
-    config.set_now(datetime(2026, 12, 1, 6, 0, tzinfo=timezone.utc) + timedelta(hours=1))
+    config.set_now(datetime(2026, 12, 1, 6, 0, tzinfo=UTC) + timedelta(hours=1))
     data = dash(client)
     assert data["monthly"][-1]["month"] == "2026-12-01"
     assert data["kpis"]["won_last_month"] == 3 * K

@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
 import { errorMessage } from "../../lib/api";
 import { dateTime, shortDate } from "../../lib/format";
@@ -37,9 +37,19 @@ export function Timeline({ activities, context, showing }: Props) {
     >
       {activities.length ? (
         <ol className="timeline" aria-label="Timeline">
-          {activities.map((a) => (a.type === "stage_change" ? <StageLine key={a.id} activity={a} /> : (
-            <Entry key={a.id} activity={a} showing={showing} onEdit={() => setEditing(a)} onDelete={() => setDeleting(a)} />
-          )))}
+          {activities.map((a) =>
+            a.type === "stage_change" ? (
+              <StageLine key={a.id} activity={a} />
+            ) : (
+              <Entry
+                key={a.id}
+                activity={a}
+                showing={showing}
+                onEdit={() => setEditing(a)}
+                onDelete={() => setDeleting(a)}
+              />
+            ),
+          )}
         </ol>
       ) : (
         <EmptyState title="Nothing logged yet.">Log a note, call or email to start the timeline.</EmptyState>
@@ -80,7 +90,17 @@ function StageLine({ activity }: { activity: Activity }) {
   );
 }
 
-function Entry({ activity, showing, onEdit, onDelete }: { activity: Activity; showing: "contact" | "deal"; onEdit: () => void; onDelete: () => void }) {
+function Entry({
+  activity,
+  showing,
+  onEdit,
+  onDelete,
+}: {
+  activity: Activity;
+  showing: "contact" | "deal";
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
   const other =
     showing === "contact"
       ? activity.deal_id && { to: `/deals/${activity.deal_id}`, name: activity.deal_name }
@@ -109,9 +129,13 @@ function Entry({ activity, showing, onEdit, onDelete }: { activity: Activity; sh
 export function FollowUp({ activity }: { activity: Activity }) {
   const save = useSaveActivity();
   const notify = useToast();
-  // Ticks at once; goes back if the change can't be saved.
+  // Ticks at once; goes back if the change can't be saved, and follows the saved value.
   const [done, setDone] = useState(activity.follow_up_done);
-  useEffect(() => setDone(activity.follow_up_done), [activity.follow_up_done]);
+  const [savedDone, setSavedDone] = useState(activity.follow_up_done);
+  if (activity.follow_up_done !== savedDone) {
+    setSavedDone(activity.follow_up_done);
+    setDone(activity.follow_up_done);
+  }
   const state = done ? "done" : activity.overdue ? "overdue" : "";
   return (
     <label className={`follow-up ${state}`}>
@@ -142,14 +166,23 @@ export function FollowUp({ activity }: { activity: Activity }) {
 function DeleteActivity({ activity, onClose }: { activity: Activity; onClose: () => void }) {
   const remove = useDeleteActivity();
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()} title="Delete this activity?" description={activity.description}>
+    <Dialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title="Delete this activity?"
+      description={activity.description}
+    >
       <p className="muted" style={{ margin: 0 }}>
         This can't be undone.
       </p>
       {remove.isError ? <p className="notice error">{errorMessage(remove.error)}</p> : null}
       <div className="dialog-actions">
         <Button onClick={onClose}>Cancel</Button>
-        <Button variant="danger" disabled={remove.isPending} onClick={() => remove.mutate(activity.id, { onSuccess: onClose })}>
+        <Button
+          variant="danger"
+          disabled={remove.isPending}
+          onClick={() => remove.mutate(activity.id, { onSuccess: onClose })}
+        >
           Delete
         </Button>
       </div>

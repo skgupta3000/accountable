@@ -10,8 +10,9 @@ from sqlalchemy.sql import ClauseElement
 import accountable
 
 PACKAGE = Path(accountable.__file__).parent
-SQLITE_ONLY = re.compile(r"\b(strftime|julianday|datetime\(|date\('now|PRAGMA|sqlite3|AUTOINCREMENT|GLOB)\b",
-                         re.IGNORECASE)
+SQLITE_ONLY = re.compile(
+    r"\b(strftime|julianday|datetime\(|date\('now|PRAGMA|sqlite3|AUTOINCREMENT|GLOB)\b", re.IGNORECASE
+)
 RAW_SQL = re.compile(r"\btext\(|exec_driver_sql|\.execute\(\s*[\"']")
 
 
@@ -60,12 +61,14 @@ def test_every_query_also_compiles_for_postgres(seeded_client, make):
     c.get("/api/dashboard")
     org = c.post("/api/organizations", json={"name": "Portable"}).json()
     person = c.post("/api/contacts", json={"name": "P", "organization_id": org["id"]}).json()
-    deal = c.post("/api/deals", json={"name": "D", "organization_id": org["id"], "value": 1,
-                                      "contact_id": person["id"]}).json()
+    deal = c.post(
+        "/api/deals", json={"name": "D", "organization_id": org["id"], "value": 1, "contact_id": person["id"]}
+    ).json()
     c.post(f"/api/deals/{deal['id']}/move", json={"stage": "proposal", "after_id": None})
     c.patch(f"/api/deals/{deal['id']}", json={"stage": "won", "organization_id": 1})
-    note = c.post("/api/activities", json={"type": "note", "description": "x", "contact_id": person["id"],
-                                           "deal_id": deal["id"]}).json()
+    note = c.post(
+        "/api/activities", json={"type": "note", "description": "x", "contact_id": person["id"], "deal_id": deal["id"]}
+    ).json()
     c.patch(f"/api/activities/{note['id']}", json={"follow_up_done": True})
     c.patch(f"/api/contacts/{person['id']}", json={"organization_id": 1})
     for kind, record in (("deals", deal), ("contacts", person), ("organizations", org)):

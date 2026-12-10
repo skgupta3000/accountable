@@ -64,7 +64,13 @@ export function DealPage() {
                 <Link to={`/organizations/${deal.organization.id}`}>{deal.organization.name}</Link>
               </dd>
               <dt>Main contact</dt>
-              <dd>{deal.contact ? <Link to={`/contacts/${deal.contact.id}`}>{deal.contact.name}</Link> : <span className="muted">None</span>}</dd>
+              <dd>
+                {deal.contact ? (
+                  <Link to={`/contacts/${deal.contact.id}`}>{deal.contact.name}</Link>
+                ) : (
+                  <span className="muted">None</span>
+                )}
+              </dd>
             </dl>
           </Panel>
         </div>
@@ -73,15 +79,29 @@ export function DealPage() {
             activities={deal.timeline}
             showing="deal"
             context={{
-              deal: { id: deal.id, name: deal.name, organization_id: deal.organization_id, organization_name: deal.organization_name },
-              contact: deal.contact ? { id: deal.contact.id, name: deal.contact.name, organization_id: deal.organization_id } : undefined,
+              deal: {
+                id: deal.id,
+                name: deal.name,
+                organization_id: deal.organization_id,
+                organization_name: deal.organization_name,
+              },
+              contact: deal.contact
+                ? { id: deal.contact.id, name: deal.contact.name, organization_id: deal.organization_id }
+                : undefined,
             }}
           />
         </div>
       </div>
       <DealForm open={dialog === "edit"} onOpenChange={close} deal={deal} />
       {dialog === "delete" ? (
-        <ConfirmDelete kind="deal" id={deal.id} name={deal.name} open onOpenChange={close} onDeleted={() => navigate("/deals")} />
+        <ConfirmDelete
+          kind="deal"
+          id={deal.id}
+          name={deal.name}
+          open
+          onOpenChange={close}
+          onDeleted={() => navigate("/deals")}
+        />
       ) : null}
     </>
   );

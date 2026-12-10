@@ -20,11 +20,31 @@ function Harness({ onEdit = vi.fn(), onDelete = vi.fn(), onRowClick = vi.fn(), o
   const { params, setQuery, toggleSort, setPage, setFilter } = useListParams({ sort: "name", dir: "asc" }, ["status"]);
   return (
     <>
-      <SearchBox value={params.q} onChange={(q) => { onSearch(q); setQuery(q); }} placeholder="Search things" />
+      <SearchBox
+        value={params.q}
+        onChange={(q) => {
+          onSearch(q);
+          setQuery(q);
+        }}
+        placeholder="Search things"
+      />
       <button onClick={() => setFilter("status", "lead")}>Leads</button>
-      <DataTable label="Things" columns={COLUMNS} rows={ROWS} total={120} page={params.page} sort={params.sort} dir={params.dir}
-        onSort={toggleSort} onPage={setPage} rowLabel={(r) => r.name} onRowClick={onRowClick} onEdit={onEdit} onDelete={onDelete}
-        empty={<p>Nothing</p>} />
+      <DataTable
+        label="Things"
+        columns={COLUMNS}
+        rows={ROWS}
+        total={120}
+        page={params.page}
+        sort={params.sort}
+        dir={params.dir}
+        onSort={toggleSort}
+        onPage={setPage}
+        rowLabel={(r) => r.name}
+        onRowClick={onRowClick}
+        onEdit={onEdit}
+        onDelete={onDelete}
+        empty={<p>Nothing</p>}
+      />
     </>
   );
 }
@@ -78,7 +98,9 @@ describe("DataTable", () => {
 
   it("has Edit and Delete on each row, and clicking a row opens it", async () => {
     const user = userEvent.setup();
-    const onEdit = vi.fn(), onDelete = vi.fn(), onRowClick = vi.fn();
+    const onEdit = vi.fn(),
+      onDelete = vi.fn(),
+      onRowClick = vi.fn();
     renderWithApp(<Harness onEdit={onEdit} onDelete={onDelete} onRowClick={onRowClick} />);
     await user.click(screen.getByRole("button", { name: "Actions for Bluebird" }));
     await user.click(await screen.findByRole("menuitem", { name: "Edit" }));

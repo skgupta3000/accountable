@@ -1,13 +1,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { useForm, useWatch, type UseFormReturn } from "react-hook-form";
 import { z } from "zod";
-import { errorMessage } from "../../lib/api";
 import { toDateTimeLocal } from "../../lib/format";
-import type { Activity } from "../../lib/types";
-import { Button } from "../../ui/Button";
+import type { Activity, ContactOption } from "../../lib/types";
 import { Dialog } from "../../ui/Dialog";
 import { Field } from "../../ui/Field";
+import { FormActions } from "../../ui/FormActions";
 import { SearchBox } from "../../ui/SearchBox";
 import { useContactOptions } from "../contacts/api";
 import { useDealOptions, useSaveActivity } from "./api";
@@ -49,67 +48,51 @@ export function ActivityForm({ open, onOpenChange, context, activity }: Props) {
   );
 }
 
+/** The form's values for an existing activity, or for a new one on the page it was opened from. */
+function startingValues(activity: Activity | undefined, context: ActivityContext): Values {
+  if (activity) {
+    return {
+      type: activity.type !== "stage_change" ? activity.type : "note",
+      description: activity.description,
+      occurred_at: toDateTimeLocal(activity.occurred_at),
+      follow_up_date: activity.follow_up_date ?? "",
+      contact_id: String(activity.contact_id ?? ""),
+      deal_id: String(activity.deal_id ?? ""),
+    };
+  }
+  return {
+    type: "note",
+    description: "",
+    occurred_at: toDateTimeLocal(new Date()),
+    follow_up_date: "",
+    contact_id: String(context.contact?.id ?? ""),
+    deal_id: String(context.deal?.id ?? ""),
+  };
+}
+
+/** What the API is sent: the local time as UTC, and empty optional fields as null. */
+function toRequest(values: Values) {
+  return {
+    type: values.type,
+    description: values.description,
+    occurred_at: new Date(values.occurred_at).toISOString(),
+    follow_up_date: values.follow_up_date || null,
+    contact_id: values.contact_id ? Number(values.contact_id) : null,
+    deal_id: values.deal_id ? Number(values.deal_id) : null,
+  };
+}
+
 function Body({ context, activity, onDone }: { context: ActivityContext; activity?: Activity; onDone: () => void }) {
   const save = useSaveActivity();
-  const [contactSearch, setContactSearch] = useState("");
-  // Opened from a deal: that deal's organization's contacts come first (Concern 11).
-  const preferOrg = context.deal?.organization_id ?? context.contact?.organization_id ?? null;
-  const contacts = useContactOptions({ prefer_organization_id: preferOrg, q: contactSearch });
-  const deals = useDealOptions(context.contact?.organization_id ?? context.deal?.organization_id ?? null);
-
-  const { register, handleSubmit, formState, control, setValue, getValues } = useForm<Values>({
-    resolver: zodResolver(schema),
-    defaultValues: {
-      type: activity && activity.type !== "stage_change" ? activity.type : "note",
-      description: activity?.description ?? "",
-      occurred_at: toDateTimeLocal(activity?.occurred_at ?? new Date()),
-      follow_up_date: activity?.follow_up_date ?? "",
-      contact_id: String(activity ? (activity.contact_id ?? "") : (context.contact?.id ?? "")),
-      deal_id: String(activity ? (activity.deal_id ?? "") : (context.deal?.id ?? "")),
-    },
-  });
+  const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: startingValues(activity, context) });
+  const { register, handleSubmit, formState, control } = form;
   const errors = formState.errors;
   const chosenType = useWatch({ control, name: "type" });
 
-  // Pickers load after the form opens; show the pre-filled choices once they're there.
-  useEffect(() => {
-    if (contacts.data) setValue("contact_id", getValues("contact_id"));
-  }, [contacts.data, setValue, getValues]);
-  useEffect(() => {
-    if (deals.data) setValue("deal_id", getValues("deal_id"));
-  }, [deals.data, setValue, getValues]);
-
-  // Keep the chosen contact and deal in the lists even when a search or another organization hides them.
-  const contactList = [...(contacts.data ?? [])];
-  const keepContact =
-    activity?.contact_id && activity.contact_name
-      ? { id: activity.contact_id, name: activity.contact_name }
-      : context.contact
-        ? { id: context.contact.id, name: context.contact.name }
-        : null;
-  if (keepContact && !contactList.some((c) => c.id === keepContact.id)) {
-    contactList.unshift({ ...keepContact, job_title: null, organization_id: -1, organization_name: "" });
-  }
-  const atOrg = contactList.filter((c) => preferOrg && c.organization_id === preferOrg);
-  const elsewhere = contactList.filter((c) => !atOrg.includes(c));
-  const dealList = [...(deals.data ?? [])];
-  const keepDeal = activity?.deal_id && activity.deal_name ? { id: activity.deal_id, name: activity.deal_name } : context.deal;
-  if (keepDeal && !dealList.some((d) => d.id === keepDeal.id)) dealList.unshift({ id: keepDeal.id, name: keepDeal.name });
-
   const submit = handleSubmit(async (values) => {
-    const body = {
-      type: values.type,
-      description: values.description,
-      occurred_at: new Date(values.occurred_at).toISOString(),
-      follow_up_date: values.follow_up_date || null,
-      contact_id: values.contact_id ? Number(values.contact_id) : null,
-      deal_id: values.deal_id ? Number(values.deal_id) : null,
-    };
-    const saved = await save.mutateAsync({ id: activity?.id, body }).catch(() => null);
+    const saved = await save.mutateAsync({ id: activity?.id, body: toRequest(values) }).catch(() => null);
     if (saved) onDone();
   });
-
-  const orgName = context.deal?.organization_name;
 
   return (
     <form onSubmit={submit} noValidate>
@@ -126,8 +109,13 @@ function Body({ context, activity, onDone }: { context: ActivityContext; activit
         </div>
       </fieldset>
       <div className="form-grid">
-        <Field label={chosenType === "call" ? "What was said" : "Description"} required error={errors.description?.message} wide>
-          {(p) => <textarea {...p} {...register("description")} autoFocus />}
+        <Field
+          label={chosenType === "call" ? "What was said" : "Description"}
+          required
+          error={errors.description?.message}
+          wide
+        >
+          {(p) => <textarea {...p} {...register("description")} />}
         </Field>
         <Field label="When it happened" required error={errors.occurred_at?.message}>
           {(p) => <input {...p} {...register("occurred_at")} type="datetime-local" />}
@@ -135,55 +123,114 @@ function Body({ context, activity, onDone }: { context: ActivityContext; activit
         <Field label="Follow-up date" hint="Optional. Shows on the dashboard until it's done.">
           {(p) => <input {...p} {...register("follow_up_date")} type="date" />}
         </Field>
-        <div className="field wide">
-          <SearchBox value={contactSearch} onChange={setContactSearch} placeholder="Find a contact" />
-        </div>
-        <Field label="Contact" error={errors.contact_id?.message}>
-          {(p) => (
-            <select {...p} {...register("contact_id")}>
-              <option value="">No contact</option>
-              {atOrg.length ? (
-                <optgroup label={orgName ? `At ${orgName}` : "At this organization"}>
-                  {atOrg.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </optgroup>
-              ) : null}
-              {elsewhere.length ? (
-                <optgroup label={atOrg.length ? "Other organizations" : "Contacts"}>
-                  {elsewhere.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                      {c.organization_name ? ` (${c.organization_name})` : ""}
-                    </option>
-                  ))}
-                </optgroup>
-              ) : null}
-            </select>
-          )}
-        </Field>
-        <Field label="Deal">
-          {(p) => (
-            <select {...p} {...register("deal_id")}>
-              <option value="">No deal</option>
-              {dealList.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
+        <LinkFields form={form} context={context} activity={activity} contactError={errors.contact_id?.message} />
       </div>
-      {save.isError ? <p className="notice error">{errorMessage(save.error)}</p> : null}
-      <div className="dialog-actions">
-        <Button onClick={onDone}>Cancel</Button>
-        <Button type="submit" variant="primary" disabled={formState.isSubmitting}>
-          {activity ? "Save changes" : "Log activity"}
-        </Button>
-      </div>
+      <FormActions
+        error={save.error}
+        submitting={formState.isSubmitting}
+        submitLabel={activity ? "Save changes" : "Log activity"}
+        onCancel={onDone}
+      />
     </form>
+  );
+}
+
+/** The contact the list keeps even when a search or another organization hides it. */
+function keptContact(activity: Activity | undefined, context: ActivityContext): ContactOption | null {
+  const kept =
+    activity?.contact_id && activity.contact_name
+      ? { id: activity.contact_id, name: activity.contact_name }
+      : context.contact;
+  return kept ? { id: kept.id, name: kept.name, job_title: null, organization_id: -1, organization_name: "" } : null;
+}
+
+/** The deal the list keeps even when another organization hides it. */
+function keptDeal(activity: Activity | undefined, context: ActivityContext) {
+  const kept =
+    activity?.deal_id && activity.deal_name ? { id: activity.deal_id, name: activity.deal_name } : context.deal;
+  return kept ? { id: kept.id, name: kept.name } : null;
+}
+
+/** The options, with \`kept\` first if they don't already include it. */
+function withKept<T extends { id: number }>(options: T[] | undefined, kept: T | null): T[] {
+  const list = [...(options ?? [])];
+  if (kept && !list.some((option) => option.id === kept.id)) list.unshift(kept);
+  return list;
+}
+
+type LinkFieldsProps = {
+  form: UseFormReturn<Values>;
+  context: ActivityContext;
+  activity?: Activity;
+  contactError?: string;
+};
+
+/** The contact and deal the activity is about, with a search to find the contact. */
+function LinkFields({ form, context, activity, contactError }: LinkFieldsProps) {
+  const { register, setValue, getValues } = form;
+  const [contactSearch, setContactSearch] = useState("");
+  // Opened from a deal: that deal's organization's contacts come first (Concern 11).
+  const preferOrg = context.deal?.organization_id ?? context.contact?.organization_id ?? null;
+  const contacts = useContactOptions({ prefer_organization_id: preferOrg, q: contactSearch });
+  const deals = useDealOptions(context.contact?.organization_id ?? context.deal?.organization_id ?? null);
+
+  // Pickers load after the form opens; show the pre-filled choices once they're there.
+  useEffect(() => {
+    if (contacts.data) setValue("contact_id", getValues("contact_id"));
+  }, [contacts.data, setValue, getValues]);
+  useEffect(() => {
+    if (deals.data) setValue("deal_id", getValues("deal_id"));
+  }, [deals.data, setValue, getValues]);
+
+  const contactList = withKept(contacts.data, keptContact(activity, context));
+  const atOrg = contactList.filter((c) => preferOrg && c.organization_id === preferOrg);
+  const elsewhere = contactList.filter((c) => !atOrg.includes(c));
+  const dealList = withKept(deals.data, keptDeal(activity, context));
+  const orgName = context.deal?.organization_name;
+
+  return (
+    <>
+      <div className="field wide">
+        <SearchBox value={contactSearch} onChange={setContactSearch} placeholder="Find a contact" />
+      </div>
+      <Field label="Contact" error={contactError}>
+        {(p) => (
+          <select {...p} {...register("contact_id")}>
+            <option value="">No contact</option>
+            {atOrg.length ? (
+              <optgroup label={orgName ? `At ${orgName}` : "At this organization"}>
+                {atOrg.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null}
+            {elsewhere.length ? (
+              <optgroup label={atOrg.length ? "Other organizations" : "Contacts"}>
+                {elsewhere.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                    {c.organization_name ? ` (${c.organization_name})` : ""}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null}
+          </select>
+        )}
+      </Field>
+      <Field label="Deal">
+        {(p) => (
+          <select {...p} {...register("deal_id")}>
+            <option value="">No deal</option>
+            {dealList.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+    </>
   );
 }

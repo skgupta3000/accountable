@@ -27,6 +27,18 @@ MIN_GAP = 1e-6
 # ---------------------------------------------------------------- models
 
 
+def _non_negative_value(value: int | None) -> int | None:
+    if value is not None and value < 0:
+        raise ValueError("Value can't be negative.")
+    return value
+
+
+def _percentage(value: int | None) -> int | None:
+    if value is not None and not 0 <= value <= 100:
+        raise ValueError("Probability must be between 0 and 100.")
+    return value
+
+
 class DealIn(BaseModel):
     name: str
     organization_id: int
@@ -37,27 +49,24 @@ class DealIn(BaseModel):
     close_date: date | None = None
 
     _name = field_validator("name")(required_text)
-
-    @field_validator("value")
-    @classmethod
-    def _value(cls, value: int | None) -> int | None:
-        if value is not None and value < 0:
-            raise ValueError("Value can't be negative.")
-        return value
-
-    @field_validator("probability")
-    @classmethod
-    def _probability(cls, value: int | None) -> int | None:
-        if value is not None and not 0 <= value <= 100:
-            raise ValueError("Probability must be between 0 and 100.")
-        return value
+    _value = field_validator("value")(_non_negative_value)
+    _probability = field_validator("probability")(_percentage)
 
 
-class DealPatch(DealIn):
+class DealPatch(BaseModel):
+    """The same fields, each optional: only the ones sent change, and the required ones can't be cleared."""
+
     name: str | None = None
     organization_id: int | None = None
+    contact_id: int | None = None
     stage: Stage | None = None
     value: int | None = None
+    probability: int | None = None
+    close_date: date | None = None
+
+    _name = field_validator("name")(required_text)
+    _value = field_validator("value")(_non_negative_value)
+    _probability = field_validator("probability")(_percentage)
 
     @field_validator("organization_id", "stage", "value")
     @classmethod
@@ -118,8 +127,15 @@ SORTS = {
 }
 
 
-def list_deals(conn: Connection, params: ListParams, *, stage: str | None = None, organization_id: int | None = None,
-               contact_id: int | None = None, late: bool = False) -> dict:
+def list_deals(
+    conn: Connection,
+    params: ListParams,
+    *,
+    stage: str | None = None,
+    organization_id: int | None = None,
+    contact_id: int | None = None,
+    late: bool = False,
+) -> dict:
     query = DEAL_ROW
     if stage:
         query = query.where(deals.c.stage == stage)
@@ -130,9 +146,13 @@ def list_deals(conn: Connection, params: ListParams, *, stage: str | None = None
     if late:
         query = query.where(late_condition())
     page = list_page(
-        conn, query,
+        conn,
+        query,
         search=[deals.c.name, organizations.c.name, contacts.c.name],
-        sorts=SORTS, default_sort="created_at", default_direction="desc", tiebreak=deals.c.id,
+        sorts=SORTS,
+        default_sort="created_at",
+        default_direction="desc",
+        tiebreak=deals.c.id,
         **params.as_kwargs(),
     )
     page["items"] = [present(r) for r in page["items"]]
@@ -176,8 +196,15 @@ def check_organization(conn: Connection, organization_id: int) -> None:
         raise bad_request("That organization doesn't exist. It may have been deleted.")
 
 
-def change_stage(conn: Connection, deal: Mapping, new_stage: str, *, probability: int | None = None,
-                 contact_id: int | None = None, close_date: date | None = None) -> dict:
+def change_stage(
+    conn: Connection,
+    deal: Mapping,
+    new_stage: str,
+    *,
+    probability: int | None = None,
+    contact_id: int | None = None,
+    close_date: date | None = None,
+) -> dict:
     """Everything a stage change does (R-RULE-01 to R-RULE-04), from the board or the form.
 
     Returns the values to write to the deal and writes the timeline entry. A
@@ -191,11 +218,17 @@ def change_stage(conn: Connection, deal: Mapping, new_stage: str, *, probability
     if new_stage in CLOSED_STAGES:
         values["close_date"] = close_date or config.today()
     # Reopening leaves the close date as it is (Concern 7).
-    conn.execute(insert(activities).values(
-        type="stage_change", deal_id=deal["id"], contact_id=contact_id,
-        description=f"Moved from {LABELS[deal['stage']]} to {LABELS[new_stage]}",
-        from_stage=deal["stage"], to_stage=new_stage, occurred_at=config.now(),
-    ))
+    conn.execute(
+        insert(activities).values(
+            type="stage_change",
+            deal_id=deal["id"],
+            contact_id=contact_id,
+            description=f"Moved from {LABELS[deal['stage']]} to {LABELS[new_stage]}",
+            from_stage=deal["stage"],
+            to_stage=new_stage,
+            occurred_at=config.now(),
+        )
+    )
     return values
 
 
@@ -207,10 +240,15 @@ def top_position(conn: Connection, stage: str) -> float:
 
 def renumber(conn: Connection, stage: str, *, skip: int | None = None) -> None:
     """Spread a column's positions out again: 1, 2, 3… in their current order."""
-    ids = conn.execute(
-        select(deals.c.id).where(deals.c.stage == stage, deals.c.id != (skip or 0))
-        .order_by(deals.c.position, deals.c.id)
-    ).scalars().all()
+    ids = (
+        conn.execute(
+            select(deals.c.id)
+            .where(deals.c.stage == stage, deals.c.id != (skip or 0))
+            .order_by(deals.c.position, deals.c.id)
+        )
+        .scalars()
+        .all()
+    )
     if ids:
         conn.execute(
             update(deals).where(deals.c.id == bindparam("deal_id")).values(position=bindparam("new_position")),
@@ -223,6 +261,7 @@ def position_between(conn: Connection, stage: str, deal_id: int, before_id: int 
 
     `before_id` is the card that will sit above the moved card, `after_id` the one below.
     """
+
     def neighbour(other_id: int | None) -> float | None:
         if other_id is None:
             return None
@@ -276,7 +315,7 @@ def create_deal(conn: Connection, body: DealIn) -> dict:
         values["close_date"] = config.today()
     values["furthest_stage"] = furthest("new", body.stage)
     values["position"] = top_position(conn, body.stage)
-    new_id = conn.execute(insert(deals).values(**values)).inserted_primary_key[0]
+    new_id = conn.execute(insert(deals).values(**values).returning(deals.c.id)).scalar_one()
     return get_row(conn, new_id)
 
 
@@ -292,8 +331,9 @@ def update_deal(conn: Connection, deal_id: int, body: DealPatch) -> dict:
     elif organization_id != current["organization_id"] and current["contact_id"]:
         # R-RULE-11: a main contact who doesn't work at the new organization is cleared.
         works_there = conn.execute(
-            select(contacts.c.id).where(contacts.c.id == current["contact_id"],
-                                        contacts.c.organization_id == organization_id)
+            select(contacts.c.id).where(
+                contacts.c.id == current["contact_id"], contacts.c.organization_id == organization_id
+            )
         ).first()
         if not works_there:
             values["contact_id"] = None
@@ -304,8 +344,14 @@ def update_deal(conn: Connection, deal_id: int, body: DealPatch) -> dict:
         sent_close = values.get("close_date")
         # A close date the user changed in the same edit is kept; otherwise Won/Lost set today.
         kept_close = sent_close if "close_date" in values and sent_close != current["close_date"] else None
-        values |= change_stage(conn, current, new_stage, probability=values.get("probability"),
-                               contact_id=contact_id, close_date=kept_close)
+        values |= change_stage(
+            conn,
+            current,
+            new_stage,
+            probability=values.get("probability"),
+            contact_id=contact_id,
+            close_date=kept_close,
+        )
         values["position"] = top_position(conn, new_stage)
 
     if values:
@@ -325,22 +371,25 @@ def move_deal(conn: Connection, deal_id: int, stage: str, before_id: int | None,
 
 def _own_activities(deal_id: int):
     """Activities that go with the deal: those with no contact, and its stage changes (Concern 5)."""
-    return and_(activities.c.deal_id == deal_id,
-                or_(activities.c.contact_id.is_(None), activities.c.type == "stage_change"))
+    return and_(
+        activities.c.deal_id == deal_id, or_(activities.c.contact_id.is_(None), activities.c.type == "stage_change")
+    )
 
 
 def delete_impact(conn: Connection, deal_id: int) -> dict:
     get_row(conn, deal_id)
-    count = lambda cond: conn.execute(select(func.count()).select_from(activities).where(cond)).scalar_one()  # noqa: E731
+    count = lambda cond: conn.execute(select(func.count()).select_from(activities).where(cond)).scalar_one()
     deleted = count(_own_activities(deal_id))
-    staying = count(and_(activities.c.deal_id == deal_id, activities.c.contact_id.is_not(None),
-                         activities.c.type != "stage_change"))
+    staying = count(
+        and_(activities.c.deal_id == deal_id, activities.c.contact_id.is_not(None), activities.c.type != "stage_change")
+    )
     parts = []
     if deleted:
         parts.append(f"{count_of(deleted, 'activity', 'activities')} will be deleted.")
     if staying:
-        parts.append(f"{count_of(staying, 'activity stays', 'activities stay')} on "
-                     f"{'its' if staying == 1 else 'their'} contact.")
+        parts.append(
+            f"{count_of(staying, 'activity stays', 'activities stay')} on {'its' if staying == 1 else 'their'} contact."
+        )
     return {
         "can_delete": True,
         "message": " ".join(parts) or "Nothing else is affected.",
@@ -372,8 +421,7 @@ def list_route(
     late: bool = Query(False),
 ) -> dict:
     with transaction(engine) as conn:
-        return list_deals(conn, params, stage=stage, organization_id=organization_id, contact_id=contact_id,
-                          late=late)
+        return list_deals(conn, params, stage=stage, organization_id=organization_id, contact_id=contact_id, late=late)
 
 
 @router.post("", status_code=201)

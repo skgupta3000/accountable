@@ -1,5 +1,7 @@
 """Card order on the board: fractional positions with renumbering (R-API-10)."""
 
+from itertools import pairwise
+
 import pytest
 from sqlalchemy import select
 
@@ -60,24 +62,28 @@ def test_renumbering_after_hundreds_of_moves_in_one_spot_keeps_order(client, car
         move(client, cards[name], "proposal", before=cards["A"], after=cards[order[2]])
     assert column(client, "proposal") == order
     with engine.connect() as conn:
-        positions = conn.execute(select(deals.c.position).where(deals.c.stage == "proposal")
-                                 .order_by(deals.c.position)).scalars().all()
+        positions = (
+            conn.execute(select(deals.c.position).where(deals.c.stage == "proposal").order_by(deals.c.position))
+            .scalars()
+            .all()
+        )
     assert len(set(positions)) == 5
-    gaps = [b - a for a, b in zip(positions, positions[1:])]
+    gaps = [b - a for a, b in pairwise(positions)]
     assert min(gaps) > 1e-9
 
 
 def test_neighbour_from_another_column_is_refused(client, cards):
-    response = client.post(f"/api/deals/{cards['A']['id']}/move",
-                           json={"stage": "new", "before_id": cards["B"]["id"]})
+    response = client.post(f"/api/deals/{cards['A']['id']}/move", json={"stage": "new", "before_id": cards["B"]["id"]})
     assert response.status_code == 400
     assert "Refresh" in response.json()["detail"]
     assert column(client, "proposal") == ["A", "B", "C", "D", "E"]
 
 
 def test_neighbours_in_the_wrong_order_are_refused(client, cards):
-    response = client.post(f"/api/deals/{cards['A']['id']}/move",
-                           json={"stage": "proposal", "before_id": cards["D"]["id"], "after_id": cards["B"]["id"]})
+    response = client.post(
+        f"/api/deals/{cards['A']['id']}/move",
+        json={"stage": "proposal", "before_id": cards["D"]["id"], "after_id": cards["B"]["id"]},
+    )
     assert response.status_code == 400
 
 

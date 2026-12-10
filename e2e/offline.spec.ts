@@ -1,3 +1,4 @@
+import type { Deal, ListResponse } from "../frontend/src/lib/types";
 import { expect, test } from "./fixtures";
 
 // C2: the app needs nothing from the internet. Anything not on this computer is blocked.
@@ -7,8 +8,16 @@ test("every page loads with outside requests blocked, using the three brand font
     blocked.push(route.request().url());
     return route.abort();
   });
-  const deal = (await api.get("/deals?page_size=1")).items[0];
-  const pages = ["/", "/organizations", "/contacts", "/deals", "/pipeline", `/deals/${deal.id}`, `/organizations/${deal.organization_id}`];
+  const deal = (await api.get<ListResponse<Deal>>("/deals?page_size=1")).items[0];
+  const pages = [
+    "/",
+    "/organizations",
+    "/contacts",
+    "/deals",
+    "/pipeline",
+    `/deals/${deal.id}`,
+    `/organizations/${deal.organization_id}`,
+  ];
   for (const path of pages) {
     await page.goto(path);
     await expect(page.locator("h1")).toBeVisible();

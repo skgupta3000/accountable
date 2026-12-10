@@ -74,7 +74,9 @@ test("an organization with contacts or deals can't be deleted", async ({ page, a
   await page.goto(`/organizations/${org.id}`);
   await page.getByRole("button", { name: "Delete" }).click();
   const dialog = page.getByRole("dialog", { name: "Blocked Inc can't be deleted" });
-  await expect(dialog.getByText("Blocked Inc can't be deleted while it has 1 contact and 1 deal. Move or delete them first.")).toBeVisible();
+  await expect(
+    dialog.getByText("Blocked Inc can't be deleted while it has 1 contact and 1 deal. Move or delete them first."),
+  ).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Bea Blocked" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Delete" })).toHaveCount(0);
   await dialog.getByRole("link", { name: "Blocked deal" }).click();

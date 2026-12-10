@@ -4,9 +4,9 @@ This is the only file with SQLite-specific code (R-DATA-09). Everything else
 uses portable SQLAlchemy Core, so moving to Postgres is a configuration change.
 """
 
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -48,7 +48,7 @@ class UTCDateTime(TypeDecorator):
             return None
         if value.tzinfo is None:
             raise ValueError("Timestamps must be time-zone aware")
-        value = value.astimezone(timezone.utc)
+        value = value.astimezone(UTC)
         # SQLite has no time zone type, so it stores the UTC time as it is.
         return value.replace(tzinfo=None) if dialect.name == "sqlite" else value
 
@@ -56,8 +56,8 @@ class UTCDateTime(TypeDecorator):
         if value is None:
             return None
         if value.tzinfo is None:
-            return value.replace(tzinfo=timezone.utc)
-        return value.astimezone(timezone.utc)
+            return value.replace(tzinfo=UTC)
+        return value.astimezone(UTC)
 
 
 def make_engine(path: Path) -> Engine:
@@ -75,7 +75,7 @@ def make_engine(path: Path) -> Engine:
 
 
 @contextmanager
-def transaction(engine: Engine) -> Iterator[Connection]:
+def transaction(engine: Engine) -> Generator[Connection]:
     """One transaction: committed if the block finishes, rolled back if it raises."""
     with engine.begin() as conn:
         yield conn
@@ -113,7 +113,7 @@ def list_page(
 
     total = conn.execute(select(func.count()).select_from(query.order_by(None).subquery())).scalar_one()
 
-    key = sort if sort in sorts else default_sort
+    key = sort if sort is not None and sort in sorts else default_sort
     descending = (direction or default_direction) == "desc"
     column = sorts[key]
     order = column.desc() if descending else column.asc()

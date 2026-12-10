@@ -107,7 +107,13 @@ export function ContactsPage() {
         status={status ?? undefined}
       />
       {deleting ? (
-        <ConfirmDelete kind="contact" id={deleting.id} name={deleting.name} open onOpenChange={(open) => !open && setDeleting(null)} />
+        <ConfirmDelete
+          kind="contact"
+          id={deleting.id}
+          name={deleting.name}
+          open
+          onOpenChange={(open) => !open && setDeleting(null)}
+        />
       ) : null}
     </>
   );

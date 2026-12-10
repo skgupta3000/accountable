@@ -44,10 +44,19 @@ class ActivityIn(BaseModel):
     _occurred = field_validator("occurred_at")(_aware)
 
 
-class ActivityPatch(ActivityIn):
+class ActivityPatch(BaseModel):
+    """The same fields, each optional: only the ones sent change, and the required ones can't be cleared."""
+
     type: UserType | None = None
     description: str | None = None
+    contact_id: int | None = None
+    deal_id: int | None = None
+    occurred_at: datetime | None = None
+    follow_up_date: date | None = None
     follow_up_done: bool | None = None
+
+    _description = field_validator("description")(required_text)
+    _occurred = field_validator("occurred_at")(_aware)
 
     @field_validator("type", "follow_up_done")
     @classmethod
@@ -94,16 +103,23 @@ def timeline(conn: Connection, *, contact_id: int | None = None, deal_id: int | 
     return [present(r) for r in conn.execute(query.order_by(*NEWEST_FIRST)).mappings()]
 
 
-def list_activities(conn: Connection, params: ListParams, *, contact_id: int | None = None,
-                    deal_id: int | None = None) -> dict:
+def list_activities(
+    conn: Connection, params: ListParams, *, contact_id: int | None = None, deal_id: int | None = None
+) -> dict:
     query = ROW
     if contact_id:
         query = query.where(activities.c.contact_id == contact_id)
     if deal_id:
         query = query.where(activities.c.deal_id == deal_id)
     page = list_page(
-        conn, query, search=[activities.c.description, contacts.c.name, deals.c.name], sorts=SORTS,
-        default_sort="occurred_at", default_direction="desc", tiebreak=activities.c.id, **params.as_kwargs(),
+        conn,
+        query,
+        search=[activities.c.description, contacts.c.name, deals.c.name],
+        sorts=SORTS,
+        default_sort="occurred_at",
+        default_direction="desc",
+        tiebreak=activities.c.id,
+        **params.as_kwargs(),
     )
     page["items"] = [present(r) for r in page["items"]]
     return page
@@ -119,7 +135,10 @@ def get_row(conn: Connection, activity_id: int) -> dict:
 def _check_links(conn: Connection, contact_id: int | None, deal_id: int | None) -> None:
     if contact_id is None and deal_id is None:
         raise bad_request("Link the activity to a contact, a deal or both.")
-    if contact_id is not None and conn.execute(select(contacts.c.id).where(contacts.c.id == contact_id)).first() is None:
+    if (
+        contact_id is not None
+        and conn.execute(select(contacts.c.id).where(contacts.c.id == contact_id)).first() is None
+    ):
         raise bad_request("That contact doesn't exist. It may have been deleted.")
     if deal_id is not None and conn.execute(select(deals.c.id).where(deals.c.id == deal_id)).first() is None:
         raise bad_request("That deal doesn't exist. It may have been deleted.")
@@ -130,7 +149,7 @@ def create_activity(conn: Connection, body: ActivityIn) -> dict:
     _check_links(conn, body.contact_id, body.deal_id)
     values = body.model_dump()
     values["occurred_at"] = values["occurred_at"] or config.now()
-    new_id = conn.execute(insert(activities).values(**values)).inserted_primary_key[0]
+    new_id = conn.execute(insert(activities).values(**values).returning(activities.c.id)).scalar_one()
     return get_row(conn, new_id)
 
 

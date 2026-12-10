@@ -1,0 +1,9 @@
+# Prose belongs to its authors, the course and other students' work come from upstream,
+# and these other files belong to the tools that write them. Prettier skips git-ignored files too.
+*.md
+docs/
+course/
+community_contributions/
+.claude/
+.mcp.json
+package-lock.json

@@ -1,11 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { errorMessage } from "../../lib/api";
 import type { Organization } from "../../lib/types";
-import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
 import { Field } from "../../ui/Field";
+import { FormActions } from "../../ui/FormActions";
 import { useIndustries, useSaveOrganization } from "./api";
 
 const schema = z.object({
@@ -31,7 +30,15 @@ export function OrganizationForm({ open, onOpenChange, organization, onSaved }: 
   );
 }
 
-function Body({ organization, onDone, onSaved }: { organization?: Props["organization"]; onDone: () => void; onSaved?: Props["onSaved"] }) {
+function Body({
+  organization,
+  onDone,
+  onSaved,
+}: {
+  organization?: Props["organization"];
+  onDone: () => void;
+  onSaved?: Props["onSaved"];
+}) {
   const save = useSaveOrganization();
   const industries = useIndustries();
   const { register, handleSubmit, formState } = useForm<Values>({
@@ -62,14 +69,12 @@ function Body({ organization, onDone, onSaved }: { organization?: Props["organiz
     <form onSubmit={submit} noValidate>
       <div className="form-grid">
         <Field label="Name" required error={errors.name?.message} wide>
-          {(p) => <input {...p} {...register("name")} autoFocus />}
+          {(p) => <input {...p} {...register("name")} />}
         </Field>
         <Field label="Industry" hint="Pick one already in use, or type a new one">
           {(p) => <input {...p} {...register("industry")} list="industry-options" autoComplete="off" />}
         </Field>
-        <Field label="Website">
-          {(p) => <input {...p} {...register("website")} placeholder="https://" />}
-        </Field>
+        <Field label="Website">{(p) => <input {...p} {...register("website")} placeholder="https://" />}</Field>
         <Field label="Notes" wide>
           {(p) => <textarea {...p} {...register("notes")} />}
         </Field>
@@ -79,13 +84,12 @@ function Body({ organization, onDone, onSaved }: { organization?: Props["organiz
           <option key={i} value={i} />
         ))}
       </datalist>
-      {save.isError ? <p className="notice error">{errorMessage(save.error)}</p> : null}
-      <div className="dialog-actions">
-        <Button onClick={onDone}>Cancel</Button>
-        <Button type="submit" variant="primary" disabled={formState.isSubmitting}>
-          {organization ? "Save changes" : "Add organization"}
-        </Button>
-      </div>
+      <FormActions
+        error={save.error}
+        submitting={formState.isSubmitting}
+        submitLabel={organization ? "Save changes" : "Add organization"}
+        onCancel={onDone}
+      />
     </form>
   );
 }

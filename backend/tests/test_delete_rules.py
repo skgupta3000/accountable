@@ -20,7 +20,11 @@ def world(make):
     renewal = make.deal(acme, "Renewal", contact=jane)
     upgrade = make.deal(acme, "Upgrade", contact=jane)
     w = {
-        "acme": acme, "jane": jane, "bob": bob, "renewal": renewal, "upgrade": upgrade,
+        "acme": acme,
+        "jane": jane,
+        "bob": bob,
+        "renewal": renewal,
+        "upgrade": upgrade,
         "jane_only": make.activity("Jane only", contact=jane),
         "jane_only_2": make.activity("Jane only 2", contact=jane),
         "jane_and_renewal": make.activity("Jane and renewal", contact=jane, deal=renewal),
@@ -53,7 +57,10 @@ def test_organization_with_only_deals_is_refused(client, make):
 def test_empty_organization_is_deleted(client, make):
     org = make.org("Empty")
     assert client.get(f"/api/organizations/{org['id']}/delete-impact").json() == {
-        "can_delete": True, "message": "Nothing else is affected.", "contacts": [], "deals": [],
+        "can_delete": True,
+        "message": "Nothing else is affected.",
+        "contacts": [],
+        "deals": [],
     }
     assert client.delete(f"/api/organizations/{org['id']}").status_code == 204
 
@@ -61,8 +68,9 @@ def test_empty_organization_is_deleted(client, make):
 def test_contact_delete(client, world, engine):
     jane = world["jane"]
     impact = client.get(f"/api/contacts/{jane['id']}/delete-impact").json()
-    assert impact["message"] == ("2 deals will lose their main contact. 2 activities will be deleted. "
-                                 "2 activities stay on their deal.")
+    assert impact["message"] == (
+        "2 deals will lose their main contact. 2 activities will be deleted. 2 activities stay on their deal."
+    )
     assert client.delete(f"/api/contacts/{jane['id']}").status_code == 204
 
     for deal in ("renewal", "upgrade"):
@@ -73,7 +81,10 @@ def test_contact_delete(client, world, engine):
     assert kept["contact_id"] is None and kept["deal_id"] == world["renewal"]["id"]
     timeline = client.get(f"/api/deals/{world['renewal']['id']}").json()["timeline"]
     assert {a["description"] for a in timeline} == {
-        "Moved from New to Proposal", "Jane and renewal", "Renewal only", "Bob and renewal",
+        "Moved from New to Proposal",
+        "Jane and renewal",
+        "Renewal only",
+        "Bob and renewal",
     }
     assert count(engine, contacts) == 1
 
@@ -101,7 +112,8 @@ def test_singular_wording(client, make):
     make.activity("Alone", contact=jane)
     make.activity("Shared", contact=jane, deal=deal)
     assert client.get(f"/api/contacts/{jane['id']}/delete-impact").json()["message"] == (
-        "1 deal will lose its main contact. 1 activity will be deleted. 1 activity stays on its deal.")
+        "1 deal will lose its main contact. 1 activity will be deleted. 1 activity stays on its deal."
+    )
 
 
 def test_impact_matches_what_happens(client, world, engine):

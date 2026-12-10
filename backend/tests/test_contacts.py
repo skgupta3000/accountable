@@ -23,7 +23,9 @@ def test_row_includes_organization_name(client, make):
 
 def test_email_checked_only_when_given(client, make):
     org = make.org()
-    assert client.post("/api/contacts", json={"name": "A", "organization_id": org["id"], "email": ""}).status_code == 201
+    assert (
+        client.post("/api/contacts", json={"name": "A", "organization_id": org["id"], "email": ""}).status_code == 201
+    )
     ok = client.post("/api/contacts", json={"name": "B", "organization_id": org["id"], "email": "b@acme.test"})
     assert ok.status_code == 201 and ok.json()["email"] == "b@acme.test"
     bad = client.post("/api/contacts", json={"name": "C", "organization_id": org["id"], "email": "c@acme"})
@@ -36,7 +38,7 @@ def test_status_filter(client, make):
     make.contact(org, "Qualified One", status="qualified")
     make.contact(org, "Customer One", status="customer")
     make.contact(org, "Customer Two", status="customer")
-    names = lambda status: [r["name"] for r in client.get(f"/api/contacts?status={status}").json()["items"]]  # noqa: E731
+    names = lambda status: [r["name"] for r in client.get(f"/api/contacts?status={status}").json()["items"]]
     assert names("lead") == ["Lead One"]
     assert names("qualified") == ["Qualified One"]
     assert names("customer") == ["Customer One", "Customer Two"]

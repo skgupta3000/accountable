@@ -13,10 +13,25 @@ export default defineConfig({
   // reload for a newly found one (that would show as a console error in the end-to-end tests).
   optimizeDeps: {
     include: [
-      "react", "react-dom", "react-dom/client", "react/jsx-runtime", "react/jsx-dev-runtime", "react-router",
-      "@tanstack/react-query", "@tanstack/react-table", "@dnd-kit/core", "@dnd-kit/sortable", "@dnd-kit/utilities",
-      "recharts", "react-hook-form", "zod", "@hookform/resolvers/zod", "@radix-ui/react-dialog",
-      "@radix-ui/react-dropdown-menu", "date-fns", "lucide-react",
+      "react",
+      "react-dom",
+      "react-dom/client",
+      "react/jsx-runtime",
+      "react/jsx-dev-runtime",
+      "react-router",
+      "@tanstack/react-query",
+      "@tanstack/react-table",
+      "@dnd-kit/core",
+      "@dnd-kit/sortable",
+      "@dnd-kit/utilities",
+      "recharts",
+      "react-hook-form",
+      "zod",
+      "@hookform/resolvers/zod",
+      "@radix-ui/react-dialog",
+      "@radix-ui/react-dropdown-menu",
+      "date-fns",
+      "lucide-react",
     ],
   },
   server: {
@@ -30,5 +45,13 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
     css: false,
+    // Measured when run with --coverage, as npm test does.
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: ["src/**/*.test.{ts,tsx}", "src/test/**"],
+      reporter: [["text", { skipFull: true }]],
+      thresholds: { lines: 80, statements: 80, functions: 80, branches: 80 },
+    },
   },
 });

@@ -27,7 +27,9 @@ export function OrganizationPage() {
   if (record.error instanceof ApiError && record.error.status === 404) return <NotFound what="organization" />;
   const org = record.data;
   if (!org) return <RecordHeaderSkeleton />;
-  const openValue = org.deals.filter((d) => d.stage !== "won" && d.stage !== "lost").reduce((sum, d) => sum + d.value, 0);
+  const openValue = org.deals
+    .filter((d) => d.stage !== "won" && d.stage !== "lost")
+    .reduce((sum, d) => sum + d.value, 0);
 
   return (
     <>
@@ -146,7 +148,14 @@ export function OrganizationPage() {
       <ContactForm open={dialog === "contact"} onOpenChange={close} organizationId={org.id} />
       <DealForm open={dialog === "deal"} onOpenChange={close} organizationId={org.id} />
       {dialog === "delete" ? (
-        <ConfirmDelete kind="organization" id={org.id} name={org.name} open onOpenChange={close} onDeleted={() => navigate("/organizations")} />
+        <ConfirmDelete
+          kind="organization"
+          id={org.id}
+          name={org.name}
+          open
+          onOpenChange={close}
+          onDeleted={() => navigate("/organizations")}
+        />
       ) : null}
     </>
   );

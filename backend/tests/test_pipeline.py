@@ -14,8 +14,14 @@ def col(data, stage):
 
 
 def test_six_columns_in_stage_order(client):
-    assert [c["stage"] for c in board(client)["columns"]] == ["new", "qualified", "proposal", "negotiation", "won",
-                                                              "lost"]
+    assert [c["stage"] for c in board(client)["columns"]] == [
+        "new",
+        "qualified",
+        "proposal",
+        "negotiation",
+        "won",
+        "lost",
+    ]
 
 
 def test_open_deals_and_only_won_lost_closed_in_the_last_30_days(client, make):
@@ -53,8 +59,13 @@ def test_column_and_board_totals(client, make):
     new = col(data, "new")
     assert (new["count"], new["value"], new["expected"]) == (2, 1_500_000, 200_000)
     assert (col(data, "proposal")["value"], col(data, "proposal")["expected"]) == (2_000_000, 1_000_000)
-    assert col(data, "qualified") | {"deals": []} == {"stage": "qualified", "count": 0, "value": 0, "expected": 0,
-                                                      "deals": []}
+    assert col(data, "qualified") | {"deals": []} == {
+        "stage": "qualified",
+        "count": 0,
+        "value": 0,
+        "expected": 0,
+        "deals": [],
+    }
     assert col(data, "won")["value"] == 9_900_000
     # Board totals are for open deals only.
     assert data["totals"] == {"count": 3, "value": 3_500_000, "expected": 1_200_000, "late": 0}

@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import type { Deal, ListResponse } from "../frontend/src/lib/types";
 import { API, expect, firstColumn, search, test } from "./fixtures";
 
 test("changes survive a reload and a backend restart", async ({ page, request }) => {
@@ -18,7 +19,11 @@ test("changes survive a reload and a backend restart", async ({ page, request })
   });
   try {
     await expect
-      .poll(async () => (await request.get("http://127.0.0.1:8101/api/organizations?q=jacana").catch(() => null))?.ok() ?? false, { timeout: 30_000 })
+      .poll(
+        async () =>
+          (await request.get("http://127.0.0.1:8101/api/organizations?q=jacana").catch(() => null))?.ok() ?? false,
+        { timeout: 30_000 },
+      )
       .toBe(true);
     const found = await (await request.get("http://127.0.0.1:8101/api/organizations?q=jacana")).json();
     expect(found.items.map((o: { name: string }) => o.name)).toEqual(["Jacana Jets"]);
@@ -46,14 +51,17 @@ test("a table's search, sort and filter survive a reload", async ({ page }) => {
 });
 
 test("the seed command brings back the sample data", async ({ page, api }) => {
-  const deals = await api.get("/deals?page_size=1");
+  const deals = await api.get<ListResponse<Deal>>("/deals?page_size=1");
   const first = deals.items[0];
   await api.post("/organizations", { name: "Temporary Co" });
   const r = await page.request.delete(`${API}/deals/${first.id}`);
   expect(r.status()).toBe(204);
 
   const seeded = await new Promise<number>((resolve) => {
-    const child = spawn("npm run seed", { shell: true, env: { ...process.env, ACCOUNTABLE_DB: "backend/data/e2e-test.db" } });
+    const child = spawn("npm run seed", {
+      shell: true,
+      env: { ...process.env, ACCOUNTABLE_DB: "backend/data/e2e-test.db" },
+    });
     child.on("exit", (code) => resolve(code ?? 1));
   });
   expect(seeded).toBe(0);
@@ -62,5 +70,5 @@ test("the seed command brings back the sample data", async ({ page, api }) => {
   await expect(page.getByRole("heading", { name: first.name })).toBeVisible();
   await page.goto("/organizations?q=Temporary");
   await expect(page.getByText("No organizations match your search.")).toBeVisible();
-  expect((await api.get("/deals?page_size=1")).total).toBe(120);
+  expect((await api.get<ListResponse<Deal>>("/deals?page_size=1")).total).toBe(120);
 });

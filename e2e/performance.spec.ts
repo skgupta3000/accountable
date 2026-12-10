@@ -14,15 +14,18 @@ async function timeIt(action: () => Promise<unknown>, done: () => Promise<unknow
   return Date.now() - start;
 }
 
+type WithLongTasks = Window & { __long: number[] };
+
 /** Collects main-thread tasks longer than 50 ms (what a person feels as a stutter). */
 async function watchLongTasks(page: Page) {
   await page.evaluate(() => {
-    (window as any).__long = [];
+    const long: number[] = [];
+    (window as unknown as WithLongTasks).__long = long;
     new PerformanceObserver((list) => {
-      for (const e of list.getEntries()) (window as any).__long.push(Math.round(e.duration));
+      for (const e of list.getEntries()) long.push(Math.round(e.duration));
     }).observe({ type: "longtask" });
   });
-  return () => page.evaluate(() => (window as any).__long as number[]);
+  return () => page.evaluate(() => (window as unknown as WithLongTasks).__long);
 }
 
 test("tables search and sort in under 300 ms", { tag: "@full" }, async ({ page }) => {
@@ -32,7 +35,9 @@ test("tables search and sort in under 300 ms", { tag: "@full" }, async ({ page }
     ["/organizations", "Search organizations", "health", "Industry"],
   ] as const) {
     await page.goto(path);
-    const region = page.getByRole("region", { name: path === "/contacts" ? "Contacts" : path === "/deals" ? "Deals" : "Organizations" });
+    const region = page.getByRole("region", {
+      name: path === "/contacts" ? "Contacts" : path === "/deals" ? "Deals" : "Organizations",
+    });
     await expect(region.locator("tbody tr").first()).toBeVisible();
 
     // Search: from the debounced request going out to the rows on screen.
@@ -47,8 +52,10 @@ test("tables search and sort in under 300 ms", { tag: "@full" }, async ({ page }
     // Sort: from the click to the re-sorted rows on screen.
     const sortMs = await timeIt(
       () => region.getByRole("button", { name: sortBy }).click(),
-      () => expect(region.getByRole("columnheader", { name: sortBy })).toHaveAttribute("aria-sort", "ascending").then(() =>
-        expect(region).not.toHaveAttribute("aria-busy", "true")),
+      () =>
+        expect(region.getByRole("columnheader", { name: sortBy }))
+          .toHaveAttribute("aria-sort", "ascending")
+          .then(() => expect(region).not.toHaveAttribute("aria-busy", "true")),
     );
     console.log(`${path}: search ${searchMs} ms, sort ${sortMs} ms`);
     expect(searchMs).toBeLessThan(300);
